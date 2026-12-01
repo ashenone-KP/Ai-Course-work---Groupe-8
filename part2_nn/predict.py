@@ -39,13 +39,20 @@ def gait_for_speed(speed, model_path=MODEL_PATH):
     return unscale(model.forward(x))
 
 
+def peak_joint_speed(frames):
+    """Fastest joint (rad/s) at the GA's 4.8 s per cycle: largest change between neighbouring frames, the loop
+    seam included."""
+    return np.abs(np.roll(frames, -1, axis=0) - frames).max() * len(frames) / GA_PERIOD_S
+
+
 def write_gait(speed, model_path=MODEL_PATH):
     """Generate the gait for `speed` (m per cycle) and save it as outputs/nn_speed_<speed>/best_gait.csv in the
     GA's format, checked to be 300 x 24 legal motor angles -> the folder (what webots.walk takes)."""
     frames = gait_for_speed(speed, model_path)
-    if frames.shape != (FRAMES, 24) or (frames < MOTOR_LO).any() or (frames > MOTOR_HI).any():
-        raise ValueError(f"network gait for {speed} is not {FRAMES} x 24 legal motor angles")
-    rate = np.abs(np.roll(frames, -1, axis=0) - frames).max() * FRAMES / GA_PERIOD_S   # fastest joint, wrapping the cycle
+    if (frames.shape != (FRAMES, 24) or not np.isfinite(frames).all()       # NaN passes every < and > test
+            or (frames < MOTOR_LO).any() or (frames > MOTOR_HI).any()):
+        raise ValueError(f"network gait for {speed} is not {FRAMES} x 24 legal, finite motor angles")
+    rate = peak_joint_speed(frames)
     if rate >= MAX_JOINT_SPEED:
         print(f"warning: network gait for {speed:.3f} moves a joint at {rate:.2f} rad/s, at or above the GA's "
               f"{MAX_JOINT_SPEED} rad/s limit", flush=True)

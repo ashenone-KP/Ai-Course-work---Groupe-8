@@ -56,8 +56,9 @@ class MLP:
         """dY = dLoss/dOutput (n, n_out) -> fills self.grads (same order as self.params).
         Chain rule, layer by layer from the output: delta = dL/d(pre-activation) of that layer."""
         delta = None
+        acts = self._acts()
         for i in reversed(range(len(self.sizes) - 1)):
-            act = self._acts()[i]
+            act = acts[i]
             y, a_prev = self.outs[i + 1], self.outs[i]       # this layer's output and its input
             # dL/d(this layer's output): given for the last layer; for earlier layers it is the next
             # layer's delta sent back through that layer's weights (delta_next . W_next^T)

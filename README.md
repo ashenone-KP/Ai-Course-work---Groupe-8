@@ -72,7 +72,7 @@ Every graph is drawn by the code from its own results; the copies in the submiss
 To watch a gait, open `webots/worlds/spider.wbt` in Webots. Its robot runs `gait_player` on `nn_speed_0.290`, a network gait at a speed the GA has no gait for (between its 0.277 and 0.310), played at the GA gaits' 4.8 s per cycle and started in its first pose (`start=pose`). Change `controllerArgs` to another folder in `outputs/` (after `python -m part2_nn.predict <speed>`), or to the path of any gait file, such as `["../../../data/ga_gaits/stride_0.44.csv" "4.8" "start=pose"]` for the GA's own gait.
 
 ## The GA's gaits
-`data/ga_gaits/` holds the group's Part 1 output: 8 gaits from the GA, made by running it at several stride lengths (`ga-part1-python/sweep_strides.py`). `data/ga_gaits/cycle.json` says how they are played: 4.8 s per cycle, starting in the first pose. Our earlier GA's gaits are kept in `data/ga_gaits_earlier/` for comparison.
+`data/ga_gaits/` holds the group's Part 1 output: 8 gaits from the GA, made by running it at several stride lengths (`ga-part1-python/sweep_strides.py`). `data/ga_gaits/cycle.json` says how they are played: 4.8 s per cycle, starting in the first pose.
 
 The sweep makes 10 strides, from 0.24 to 0.60, and all 10 pass the main run's checks. Strides 0.52 and 0.56 were left out: they walk within 0.01 m per cycle of a neighbour (0.48 and 0.60), so they would give the network near-identical speeds with different targets. The 8 kept gaits walk from 0.151 to 0.336 m per cycle.
 

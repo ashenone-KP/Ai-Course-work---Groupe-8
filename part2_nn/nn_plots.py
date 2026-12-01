@@ -23,10 +23,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from part2_nn.kinematics import MOTOR_NAMES, plot_pose
-from part2_nn.predict import gait_for_speed
+from part2_nn.predict import gait_for_speed, peak_joint_speed
 from part2_nn.speed_data import FOLDS, HELD_OUT, RUNS, blend, load_frames
 from part2_nn.train_speed import OUT
-from part2_nn.webots import GA_PERIOD_S
 
 
 def _save(fig, name):
@@ -52,11 +51,15 @@ def loss_curves(res):
     return _save(fig, "loss_curves.png")
 
 
+def blend_err(run, exclude=()):
+    """RMSE (deg) of the blend of `run`'s neighbouring gaits (leaving out `exclude`) against the GA gait itself."""
+    return float(np.degrees(np.sqrt(np.mean((blend(run, exclude=exclude) - load_frames(run)) ** 2))))
+
+
 def fold_baseline():
     """The blend scored the way the network's settings are chosen: on each validation speed, mixing only that
     fold's training gaits (never the test gait) -> mean RMSE (deg) over the folds, comparable to the curves."""
-    return float(np.mean([np.degrees(np.sqrt(np.mean((blend(f, exclude=(HELD_OUT,)) - load_frames(f)) ** 2)))
-                          for f in FOLDS]))
+    return float(np.mean([blend_err(f, (HELD_OUT,)) for f in FOLDS]))
 
 
 def lr_sweep(res):
@@ -129,12 +132,11 @@ def poses():
 def joint_speeds():
     """Peak joint speed of each GA gait and of the network's gait for the same speed, played at the GA's
     4.8 s per cycle (largest change between neighbouring frames, the loop seam included) -> joint_speeds.txt."""
-    def peak(frames):
-        return np.abs(np.roll(frames, -1, axis=0) - frames).max() * len(frames) / GA_PERIOD_S
     lines = ["peak joint speed (rad/s) at the GA's pace; the motors allow 2.0, our cap is 1.9",
              f"{'GA gait':14s} {'m/cycle':>8s} {'GA':>6s} {'network':>8s}"]
     for run in sorted(RUNS, key=RUNS.get):
-        lines.append(f"{run:14s} {RUNS[run]:8.3f} {peak(load_frames(run)):6.2f} {peak(gait_for_speed(RUNS[run])):8.2f}")
+        ga, net = peak_joint_speed(load_frames(run)), peak_joint_speed(gait_for_speed(RUNS[run]))
+        lines.append(f"{run:14s} {RUNS[run]:8.3f} {ga:6.2f} {net:8.2f}")
     path = os.path.join(OUT, "joint_speeds.txt")
     with open(path, "w") as fh:
         fh.write("\n".join(lines) + "\n")
@@ -144,8 +146,6 @@ def joint_speeds():
 def baseline_table(res):
     """The final configuration against the blend on each validation speed (the network's fold model; the blend from
     that fold's training gaits only) and on the test speed (final model; blend of the test gait's neighbours)."""
-    def blend_err(run, exclude):
-        return np.degrees(np.sqrt(np.mean((blend(run, exclude=exclude) - load_frames(run)) ** 2)))
     lines = [f"{'speed':16s} {'network':>8s} {'blend':>8s}  (RMSE, deg)"]
     for f in res["final"]["loso"]["folds"]:
         lines.append(f"{f['val_run'] + ' (val)':16s} {f['val_rmse_deg']:8.3f} {blend_err(f['val_run'], (HELD_OUT,)):8.3f}")

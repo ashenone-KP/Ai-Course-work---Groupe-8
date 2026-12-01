@@ -91,7 +91,7 @@ def main():
     with open(os.path.join(OUT, "experiments.json")) as f:
         final = json.load(f)["final"]
     cfg, epochs = final["config"], final["epochs"]
-    torch.set_num_threads(1)                                    # fair against single-threaded numpy
+    torch.set_num_threads(1)                                    # numpy's own thread count is not set: timings are not a fair race
     d = build(val_frac=0)                                       # the same data the final model trains on
 
     grad_diff = gradient_agreement(cfg, d)
