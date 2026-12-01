@@ -1,6 +1,6 @@
 #VRML_SIM R2025a utf8
 
-EXTERNPROTO "../protos/SpiderOctopod.proto"
+EXTERNPROTO "../../../webots/protos/SpiderOctopod.proto"
 
 WorldInfo {
   title "Spider GA Walking Cycle"

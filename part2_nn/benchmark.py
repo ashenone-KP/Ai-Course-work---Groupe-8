@@ -26,7 +26,7 @@ from part2_nn import nn
 from part2_nn.kinematics import forward_kinematics
 from part2_nn.webots import CYCLES, save_gait, walk_all
 from part2_nn.predict import gait_for_speed, write_gait
-from part2_nn.speed_data import RUNS, load_frames
+from part2_nn.speed_data import DATASET_ID, RUNS, load_frames
 from part2_nn.train_speed import MODEL_PATH, OUT
 
 
@@ -39,9 +39,9 @@ def foot_error_cm(net, ga):
 def main():
     """Walk every GA gait and the network's gait at the same speed, then the in-between speeds; write benchmark.txt."""
     _, extra = nn.load(MODEL_PATH)
-    trained, held_out = set(map(str, extra["train_runs"])), str(extra["held_out"])
-    if trained | {held_out} != set(RUNS):                 # the gaits changed since the model was trained
-        raise SystemExit("the model was trained on different GA gaits than data/ga_gaits/speeds.json lists: "
+    held_out = str(extra["held_out"])
+    if str(extra.get("dataset")) != DATASET_ID:          # gaits, speeds or cycle.json changed since training
+        raise SystemExit("the model was trained on a different version of data/ga_gaits/ (gaits or measured speeds): "
                          "run python -m part2_nn.train_speed first")
     order = sorted(RUNS, key=RUNS.get)
     pairs = [(run, RUNS[run], save_gait("ga_" + run, load_frames(run)), write_gait(RUNS[run])) for run in order]

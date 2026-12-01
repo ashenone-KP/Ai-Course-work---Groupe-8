@@ -33,7 +33,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 
 from part2_nn import nn
-from part2_nn.speed_data import FOLDS, HELD_OUT, ROOT, RUNS, blend, build, load_frames, scale, unscale
+from part2_nn.speed_data import DATASET_ID, FOLDS, HELD_OUT, ROOT, RUNS, blend, build, load_frames, scale, unscale
 
 BASE = {"sizes": [64, 64], "hidden": "tanh", "opt": "adam", "lr": 1e-3, "batch": 64,
         "l2": 0.0, "epochs": 3000, "patience": 300, "seed": 0}
@@ -172,7 +172,7 @@ def main(argv=None):
     # the model remembers what it was trained on, so predict/benchmark can tell when the gaits have changed
     nn.save(model, model_path, speed_mean=data["speed_mean"], speed_std=data["speed_std"],
             train_runs=np.array(data["train_runs"]), held_out=HELD_OUT,
-            speed_min=min(train_speeds), speed_max=max(train_speeds))
+            speed_min=min(train_speeds), speed_max=max(train_speeds), dataset=DATASET_ID)
 
     with open(os.path.join(out, "experiments.json"), "w") as f:
         json.dump({"base": base, "folds": FOLDS, "experiments": by_exp, "baseline_rmse_deg": b_rmse,

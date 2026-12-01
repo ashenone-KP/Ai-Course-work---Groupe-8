@@ -1,10 +1,26 @@
 {
- "stride_0.24": 0.15125,
- "stride_0.28": 0.177,
- "stride_0.32": 0.202,
- "stride_0.36": 0.22225,
- "stride_0.40": 0.25175,
- "stride_0.44": 0.27675,
- "stride_0.48": 0.31,
- "stride_0.60": 0.3355
+ "speeds": {
+  "stride_0.24": 0.15125,
+  "stride_0.28": 0.177,
+  "stride_0.32": 0.202,
+  "stride_0.36": 0.22225,
+  "stride_0.40": 0.25175,
+  "stride_0.44": 0.27675,
+  "stride_0.48": 0.31,
+  "stride_0.60": 0.3355
+ },
+ "gait_ids": {
+  "stride_0.24": "ae87a6c79a75e8c6",
+  "stride_0.28": "9c9dc261676a7c98",
+  "stride_0.32": "ebede0d5c6ad1f56",
+  "stride_0.36": "3ca4a882a51be302",
+  "stride_0.40": "b12cabeeb9735e56",
+  "stride_0.44": "a605d4f81487b17b",
+  "stride_0.48": "6b01f760310e5aa7",
+  "stride_0.60": "0b3e2303d951606c"
+ },
+ "cycle": {
+  "period_s": 4.8,
+  "start": "pose"
+ }
 }

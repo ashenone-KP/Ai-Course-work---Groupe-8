@@ -23,6 +23,7 @@ Gaits that fell, failed to run or did not move forward are left out of speeds.js
 would pair a normal-looking gait with a wrong speed); they are listed so they can be fixed or removed.
 """
 import glob
+import hashlib
 import json
 import os
 import sys
@@ -54,6 +55,20 @@ def check(path):
     return frames
 
 
+def gait_id(frames):
+    """Fingerprint of a gait's angles (of the numbers, not the file's bytes, so line endings don't change it)."""
+    return hashlib.sha256(np.ascontiguousarray(frames, dtype=float).tobytes()).hexdigest()[:16]
+
+
+def read_cycle():
+    """How the gaits are played (data/ga_gaits/cycle.json), or {} for the defaults."""
+    path = os.path.join(GA_DIR, "cycle.json")
+    if not os.path.exists(path):
+        return {}
+    with open(path) as f:
+        return json.load(f)
+
+
 def main():
     """Check every gait file, walk each in Webots, print the table and save the usable ones to speeds.json."""
     from part2_nn.webots import CYCLES, save_gait, walk_all      # Webots is only needed here
@@ -62,7 +77,8 @@ def main():
         raise SystemExit(f"no gaits in {GA_DIR}")
     print(f"{len(files)} gait files: {', '.join(os.path.basename(f) for f in files)}", flush=True)
     names = [os.path.splitext(os.path.basename(p))[0] for p in files]
-    folders = {n: save_gait("ga_" + n, check(p)) for n, p in zip(names, files)}
+    frames = {n: check(p) for n, p in zip(names, files)}
+    folders = {n: save_gait("ga_" + n, f) for n, f in frames.items()}
     walked = walk_all(folders.values())
     speeds, left_out = {}, []
     table = [f"The GA's gaits walked {CYCLES} cycles in Webots (self-collision on): validation in physics", "",
@@ -89,8 +105,9 @@ def main():
     if (np.diff(v) < 0.01).any():
         print("warning: two gaits within 0.01 m/cycle of each other: the network gets near-identical inputs "
               "with different targets; keep one of them")
-    with open(SPEEDS, "w") as fh:
-        json.dump(speeds, fh, indent=1)
+    with open(SPEEDS, "w") as fh:      # each speed is tied to the gait's angles and how it was played
+        json.dump({"speeds": speeds, "gait_ids": {n: gait_id(frames[n]) for n in speeds}, "cycle": read_cycle()},
+                  fh, indent=1)
     with open(os.path.join(GA_DIR, "physics_check.txt"), "w") as fh:
         fh.write("\n".join(table) + "\n")
     print(f"saved {SPEEDS} ({len(speeds)} gaits{'; left out: ' + ', '.join(left_out) if left_out else ''})")

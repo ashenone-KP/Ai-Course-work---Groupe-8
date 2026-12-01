@@ -37,6 +37,7 @@ Splits
         speeds they had seen), so random-frame validation chose the wrong models.
     The speed normalisation uses all non-test speeds, so it is the same in every fold.
 """
+import hashlib
 import json
 import os
 
@@ -44,27 +45,37 @@ import numpy as np
 
 from part2_nn.kinematics import FRAMES, MOTOR_HI, MOTOR_LO
 
-from part2_nn.measure_speeds import GA_DIR, MIN_GAITS, ROOT, SPEEDS
+from part2_nn.measure_speeds import GA_DIR, MIN_GAITS, ROOT, SPEEDS, check, gait_id, read_cycle
 
 
 def _load_speeds():
     """Measured speed of each GA gait (m per cycle), written by measure_speeds.py: forward distance over 4
     cycles in Webots / 4. The network gets the measured speed, what the gait really does in physics.
-    Checked against the gait files, so swapped-in gaits can't be trained with stale speeds."""
+    Checked against the gait files (names, angles and cycle.json), so a changed gait can't be trained with a
+    stale speed. -> (speeds by gait name, the dataset's fingerprint, which the trained model keeps)"""
+    remeasure = "run python -m part2_nn.measure_speeds"
     if not os.path.exists(SPEEDS):
-        raise SystemExit(f"{SPEEDS} missing: put the GA gaits in data/ga_gaits/ and run python -m part2_nn.measure_speeds")
+        raise SystemExit(f"{SPEEDS} missing: put the GA gaits in data/ga_gaits/ and {remeasure}")
     with open(SPEEDS) as fh:
-        runs = json.load(fh)
+        saved = json.load(fh)
+    if "gait_ids" not in saved:
+        raise SystemExit(f"{SPEEDS} has no gait fingerprints (written by an older measure_speeds): {remeasure}")
+    runs = saved["speeds"]
     csvs = {f[:-4] for f in os.listdir(GA_DIR) if f.endswith(".csv")}
     missing = sorted(set(runs) - csvs)
     if missing:
         raise SystemExit(f"speeds.json lists gaits with no .csv in data/ga_gaits/ ({', '.join(missing)}): "
-                         "the gaits changed; run python -m part2_nn.measure_speeds")
+                         f"the gaits changed; {remeasure}")
+    changed = [r for r in runs if gait_id(check(os.path.join(GA_DIR, r + ".csv"))) != saved["gait_ids"].get(r)]
+    if changed:
+        raise SystemExit(f"{', '.join(changed)} changed since their speeds were measured: {remeasure}")
+    if saved["cycle"] != read_cycle():
+        raise SystemExit(f"cycle.json changed since the speeds were measured: {remeasure}")
     unused = sorted(csvs - set(runs))
     if unused:                                       # measure_speeds leaves out gaits that fell or failed
         print(f"speed_data: not used (not in speeds.json): {', '.join(unused)}. If you added gaits, "
               "run python -m part2_nn.measure_speeds", flush=True)
-    return runs
+    return runs, hashlib.sha256(json.dumps(saved, sort_keys=True).encode()).hexdigest()[:16]
 
 
 def choose_splits(runs):
@@ -81,7 +92,7 @@ def choose_splits(runs):
     return test, folds
 
 
-RUNS = _load_speeds()
+RUNS, DATASET_ID = _load_speeds()
 HELD_OUT, FOLDS = choose_splits(RUNS)    # with the 8 stride gaits: stride_0.40 (0.252) and 0.28 / 0.36 / 0.48
 MID = (MOTOR_HI + MOTOR_LO) / 2         # centre of each motor's range
 HALF = 1.1 * (MOTOR_HI - MOTOR_LO) / 2  # half the range, +10% margin

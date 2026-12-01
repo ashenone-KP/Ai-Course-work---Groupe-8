@@ -24,7 +24,7 @@ part2_nn/nn_plots.py    figures: loss curves, learning-rate sweep, experiments, 
 part2_nn/compare_pytorch.py  the same network in PyTorch with the same weights and batches
 part2_nn/kinematics.py  the Webots robot: motor names and limits, forward kinematics, pose plot
 part2_nn/webots.py      save a gait; walk gaits headless in Webots and read back distance, sliding, tilt, heading
-webots/                 the Webots world (spider.wbt), the SpiderOctopod proto, and two controllers:
+webots/                 the Webots world (spider.wbt), the SpiderOctopod proto (the GA's world uses it too), and two controllers:
                         gait_measure (walks a gait, prints what happened) and gait_player (plays one to watch)
 outputs/nn_speed/       the network's results and figures (summary.txt, benchmark.txt, pytorch_comparison.txt, PNGs)
 ga-part1-python/results/  the GA's results and figures (checks, metrics, operator comparison, fitness and pose
@@ -80,7 +80,7 @@ The final network is 3 -> 16 -> 16 -> 24 (tanh, Adam at 0.001). 16x16 and 128x12
 
 To retrain on a new set of gaits:
 1. Put the gaits in `data/ga_gaits/`, one `<name>.csv` per gait. Each file has a header row of the 24 motor names, then 300 rows of motor angles in radians, legs in the order L1 L2 L3 L4 R4 R3 R2 R1, each (hip, thigh, knee). Add a `cycle.json` if they are played differently from 2 s per cycle with a standing start. You need at least 6 gaits from one family at different speeds.
-2. Run `python -m part2_nn.measure_speeds`. It checks each file and stops with a clear message if the format is wrong. It then walks each gait in Webots and saves the measured speeds, warning about gaits that fell, idle legs, or two gaits at nearly the same speed.
+2. Run `python -m part2_nn.measure_speeds`. It checks each file and stops with a clear message if the format is wrong. It then walks each gait in Webots and saves the measured speeds, warning about gaits that fell, idle legs, or two gaits at nearly the same speed. Each speed is saved with a fingerprint of its gait's angles and of `cycle.json`, and the trained model keeps a fingerprint of the whole dataset, so editing a gait without re-measuring stops training and `benchmark` with a message instead of reusing an old speed.
 3. Rerun everything from `train_speed` down. The test and validation speeds are chosen from the gaits present (`speed_data.choose_splits`), so nothing else needs editing.
 
 ## Reproducing the results

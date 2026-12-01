@@ -48,6 +48,13 @@ def peak_joint_speed(frames):
 def write_gait(speed, model_path=MODEL_PATH):
     """Generate the gait for `speed` (m per cycle) and save it as outputs/nn_speed_<speed>/best_gait.csv in the
     GA's format, checked to be 300 x 24 legal motor angles -> the folder (what webots.walk takes)."""
+    folder = os.path.join(ROOT, "outputs", f"nn_speed_{speed:.3f}")
+    info = os.path.join(folder, "nn_info.json")
+    if os.path.exists(info):            # the name keeps 3 decimals: don't overwrite a gait made for another speed
+        with open(info) as f:
+            old = json.load(f)["requested_speed_m_per_cycle"]
+        if old != speed:
+            raise FileExistsError(f"{folder} already holds the gait for {old} m/cycle: ask for {old}, or delete it first")
     frames = gait_for_speed(speed, model_path)
     if (frames.shape != (FRAMES, 24) or not np.isfinite(frames).all()       # NaN passes every < and > test
             or (frames < MOTOR_LO).any() or (frames > MOTOR_HI).any()):
@@ -56,7 +63,7 @@ def write_gait(speed, model_path=MODEL_PATH):
     if rate >= MAX_JOINT_SPEED:
         print(f"warning: network gait for {speed:.3f} moves a joint at {rate:.2f} rad/s, at or above the GA's "
               f"{MAX_JOINT_SPEED} rad/s limit", flush=True)
-    out = save_gait(f"nn_speed_{speed:.3f}", frames)
+    out = save_gait(os.path.basename(folder), frames)
     with open(os.path.join(out, "nn_info.json"), "w") as f:
         json.dump({"source": "part2_nn speed network", "model": os.path.relpath(model_path, ROOT),
                    "requested_speed_m_per_cycle": speed}, f, indent=1)
