@@ -16,7 +16,8 @@ The test speed (never trained on) is marked and reported separately in the summa
 marked FELL and left out of the averages (its distance is only up to the fall).
 Then it asks the network for the speed halfway between each pair of neighbouring GA gaits, where the GA has
 no gait at all: this is what the network adds over the GA's fixed set of gaits.
-Writes outputs/nn_speed/benchmark.txt; the network gaits are in outputs/nn_speed_<speed>/.
+Writes outputs/nn_speed/benchmark.txt; the network gaits are in outputs/bench_nn_<speed>/ (their own names, so a
+gait made by hand with predict can't clash with them).
 """
 import os
 
@@ -44,10 +45,11 @@ def main():
         raise SystemExit("the model was trained on a different version of data/ga_gaits/ (gaits or measured speeds): "
                          "run python -m part2_nn.train_speed first")
     order = sorted(RUNS, key=RUNS.get)
-    pairs = [(run, RUNS[run], save_gait("ga_" + run, load_frames(run)), write_gait(RUNS[run])) for run in order]
+    pairs = [(run, RUNS[run], save_gait("ga_" + run, load_frames(run)),
+              write_gait(RUNS[run], name=f"bench_nn_{RUNS[run]:.6f}")) for run in order]
     v = [RUNS[r] for r in order]
     between = [(a + b) / 2 for a, b in zip(v, v[1:])]     # halfway between neighbours: never on a GA speed
-    extra_runs = [(s, write_gait(s)) for s in between]
+    extra_runs = [(s, write_gait(s, name=f"bench_nn_{s:.6f}")) for s in between]
     walked = walk_all([f for _, _, ga, net in pairs for f in (ga, net)] + [f for _, f in extra_runs])
 
     def cols(m):

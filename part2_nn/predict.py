@@ -45,10 +45,11 @@ def peak_joint_speed(frames):
     return np.abs(np.roll(frames, -1, axis=0) - frames).max() * len(frames) / GA_PERIOD_S
 
 
-def write_gait(speed, model_path=MODEL_PATH):
-    """Generate the gait for `speed` (m per cycle) and save it as outputs/nn_speed_<speed>/best_gait.csv in the
-    GA's format, checked to be 300 x 24 legal motor angles -> the folder (what webots.walk takes)."""
-    folder = os.path.join(ROOT, "outputs", f"nn_speed_{speed:.3f}")
+def write_gait(speed, model_path=MODEL_PATH, name=None):
+    """Generate the gait for `speed` (m per cycle) and save it as outputs/<name>/best_gait.csv (default name
+    nn_speed_<speed, 3 decimals>) in the GA's format, checked to be 300 x 24 legal motor angles -> the folder
+    (what webots.walk takes)."""
+    folder = os.path.join(ROOT, "outputs", name or f"nn_speed_{speed:.3f}")
     info = os.path.join(folder, "nn_info.json")
     if os.path.exists(info):            # the name keeps 3 decimals: don't overwrite a gait made for another speed
         with open(info) as f:

@@ -32,7 +32,7 @@ ga-part1-python/results/  the GA's results and figures (checks, metrics, operato
 ```
 
 ## How to run
-Unzip the submission and run these from the folder that contains `Group 8 - Course Work/`. You need Python 3 with numpy and matplotlib. PyTorch is only needed for the comparisons, and Webots R2025a for anything that walks a gait (set `WEBOTS_EXE` if Webots isn't in its default install folder). The repository has everything Webots needs in `webots/`. The network uses only the GA's output gaits in `data/ga_gaits/`, none of the GA's code.
+Unzip the submission and run these from the folder that contains `Group 8 - Course Work/`. If you cloned or downloaded the repository from GitHub instead, its folder has a different name: `cd` into it and start from `cd ga-part1-python`. You need Python 3 with numpy and matplotlib. PyTorch is only needed for the comparisons, and Webots R2025a for anything that walks a gait (set `WEBOTS_EXE` if Webots isn't in its default install folder). The repository has everything Webots needs in `webots/`. The network uses only the GA's output gaits in `data/ga_gaits/`, none of the GA's code.
 
 ```bash
 cd "Group 8 - Course Work/ga-part1-python"
@@ -69,7 +69,11 @@ Every graph is drawn by the code from its own results; the copies in the submiss
 
 `nn_plots` reads the saved model and `outputs/nn_speed/experiments.json`, so it redraws the network graphs in seconds without retraining; `train_speed` rewrites both first.
 
-To watch a gait, open `webots/worlds/spider.wbt` in Webots. Its robot runs `gait_player` on `nn_speed_0.290`, a network gait at a speed the GA has no gait for (between its 0.277 and 0.310), played at the GA gaits' 4.8 s per cycle and started in its first pose (`start=pose`). Change `controllerArgs` to another folder in `outputs/` (after `python -m part2_nn.predict <speed>`), or to the path of any gait file, such as `["../../../data/ga_gaits/stride_0.44.csv" "4.8" "start=pose"]` for the GA's own gait.
+There are two Webots worlds, both using the robot in `webots/protos/`:
+- `ga-part1-python/Webots GA/worlds/spider_ga.wbt` plays the GA's own gait (stride 0.44, written by `run_part1.py`) with its `ga_playback` controller.
+- `webots/worlds/spider.wbt` plays the network's gaits (below).
+
+To watch a network gait, open `webots/worlds/spider.wbt` in Webots. Its robot runs `gait_player` on `nn_speed_0.290`, a network gait at a speed the GA has no gait for (between its 0.277 and 0.310), played at the GA gaits' 4.8 s per cycle and started in its first pose (`start=pose`). Change `controllerArgs` to another folder in `outputs/` (after `python -m part2_nn.predict <speed>`), or to the path of any gait file, such as `["../../../data/ga_gaits/stride_0.44.csv" "4.8" "start=pose"]` for the GA's own gait.
 
 ## The GA's gaits
 `data/ga_gaits/` holds the group's Part 1 output: 8 gaits from the GA, made by running it at several stride lengths (`ga-part1-python/sweep_strides.py`). `data/ga_gaits/cycle.json` says how they are played: 4.8 s per cycle, starting in the first pose.
