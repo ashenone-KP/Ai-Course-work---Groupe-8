@@ -1,13 +1,13 @@
 # M33174 spider coursework: GA and neural network
 
-Group 8's spider coursework. Part 1 is Kacper's genetic algorithm (`ga-part1-python/`), which evolves walking gaits. Part 2 trains a multilayer neural network on those gaits, so the GA generates the data and the network becomes the controller, as the brief asks. The network is a multilayer perceptron written from scratch in numpy (forward pass, backpropagation, Adam and SGD, early stopping); PyTorch is used only to check it.
+Group 8's spider coursework. Part 1 is a genetic algorithm (GA) (`ga-part1-python/`), which evolves walking gaits. Part 2 trains a multilayer neural network on those gaits, so the GA generates the data and the network becomes the controller, as the brief asks. The network is a multilayer perceptron written from scratch in numpy (forward pass, backpropagation, Adam and SGD, early stopping); PyTorch is used only to check it.
 
 The GA's gaits become the network's training set: the input is `[sin phase, cos phase, speed]` and the output is the 24 joint angles, so given any speed the network produces a whole gait.
 
 Each part is checked two ways. The GA scores its poses mainly on foot positions (how closely the feet follow its planned walking pattern, plus floor penetration and smoothness), and each of its gaits is then walked in Webots physics as a check (`measure_speeds`, saved as `data/ga_gaits/physics_check.txt`). The network is scored on how far its feet are from the GA's, a foot-position measure like the GA's own, and is then walked in the same physics next to the GA's gaits (`benchmark`).
 
 ```
-ga-part1-python/        Part 1, Kacper's GA: ga.py (the GA: fitness, selection, crossover, mutation, elitism,
+ga-part1-python/        Part 1, the GA: ga.py (the GA: fitness, selection, crossover, mutation, elitism,
                         one search per frame), run_part1.py (walking pattern, checks, operator comparison,
                         plots; one gait), webots_mapping.py (the same GA on the Webots legs),
                         sweep_strides.py (the gait family for Part 2), and its own Webots world and
@@ -32,33 +32,51 @@ ga-part1-python/results/  the GA's results and figures (checks, metrics, operato
 ```
 
 ## How to run
-You need Python 3 with numpy and matplotlib. PyTorch is only needed for the comparisons, and Webots R2025a for anything that walks a gait (set `WEBOTS_EXE` if Webots isn't in its default install folder). The repository has everything Webots needs in `webots/`. The network uses only the GA's output gaits in `data/ga_gaits/`, none of the GA's code.
+Unzip the submission and run these from the folder that contains `Group 8 - Course Work/`. You need Python 3 with numpy and matplotlib. PyTorch is only needed for the comparisons, and Webots R2025a for anything that walks a gait (set `WEBOTS_EXE` if Webots isn't in its default install folder). The repository has everything Webots needs in `webots/`. The network uses only the GA's output gaits in `data/ga_gaits/`, none of the GA's code.
 
 ```bash
-cd spider_rebuild/ga-part1-python
+cd "Group 8 - Course Work/ga-part1-python"
 pip install -r requirements.txt
 python run_part1.py                        # Part 1: the GA's own run (stride 0.44): checks, plots, operator comparison -> results/
 python sweep_strides.py                    # the GA at 10 strides (~1.5 min) -> results/stride_family/ (copy all but stride_0.52 and 0.56 to data/ga_gaits/)
 cd ..
 python -m part2_nn.nn                      # network self-check, including the gradient check
-python -m part2_nn.measure_speeds          # GA gaits: check them, walk them in Webots -> speeds + physics check
+python -m part2_nn.measure_speeds          # (needs Webots) GA gaits: check them, walk them in Webots -> speeds + physics check
 python -m part2_nn.speed_data              # dataset self-check
 python -m part2_nn.kinematics              # forward kinematics checked against the robot model
 python -m part2_nn.train_speed             # experiments + final model (~20 min on 16 cores)
 python -m part2_nn.nn_plots                # figures -> outputs/nn_speed/
-python -m part2_nn.benchmark               # network vs GA gaits in Webots -> outputs/nn_speed/benchmark.txt
+python -m part2_nn.benchmark               # (needs Webots) network vs GA gaits in Webots -> outputs/nn_speed/benchmark.txt
 python -m part2_nn.predict 0.30            # a gait for any speed (m per cycle) -> outputs/nn_speed_0.300/
-python -m part2_nn.compare_pytorch         # the same network in PyTorch
+python -m part2_nn.compare_pytorch         # (needs PyTorch) the same network in PyTorch
 ```
+
+## Graphs
+Every graph is drawn by the code from its own results; the copies in the submission are the output of the last run, and rerunning the command overwrites them.
+
+| Graph | Made by | Shows |
+|---|---|---|
+| `ga-part1-python/results/ga_evaluation.png` | `python run_part1.py` | best and average fitness over the generations of the first frame's search |
+| `ga-part1-python/results/frame_errors.png` | `python run_part1.py` | fitness and foot error of every one of the gait's 300 frames |
+| `ga-part1-python/results/operator_comparison.png` | `python run_part1.py` | full GA vs no mutation vs no crossover, 15 matched trials |
+| `ga-part1-python/results/gait_pose.png` | `python run_part1.py` | a 3D pose of the spider, standing and swinging legs coloured |
+| `outputs/nn_speed/loss_curves.png` | `python -m part2_nn.nn_plots` | training loss of the final network and validation loss of its 3 folds |
+| `outputs/nn_speed/lr_sweep.png` | `python -m part2_nn.nn_plots` | error against learning rate, Adam and SGD + momentum |
+| `outputs/nn_speed/experiments.png` | `python -m part2_nn.nn_plots` | error of every configuration tried (activation, layers, batch, L2) |
+| `outputs/nn_speed/predicted_vs_target.png` | `python -m part2_nn.nn_plots` | network vs GA joint angles (and the blend baseline) at the unseen test speed |
+| `outputs/nn_speed/poses.png` | `python -m part2_nn.nn_plots` | 3D spider poses, GA gait vs network output |
+| `outputs/nn_speed/pytorch_comparison.png` | `python -m part2_nn.compare_pytorch` | loss curves of our numpy network and the same network in PyTorch |
+
+`nn_plots` reads the saved model and `outputs/nn_speed/experiments.json`, so it redraws the network graphs in seconds without retraining; `train_speed` rewrites both first.
 
 To watch a gait, open `webots/worlds/spider.wbt` in Webots. Its robot runs `gait_player` on `nn_speed_0.290`, a network gait at a speed the GA has no gait for (between its 0.277 and 0.310), played at the GA gaits' 4.8 s per cycle and started in its first pose (`start=pose`). Change `controllerArgs` to another folder in `outputs/` (after `python -m part2_nn.predict <speed>`), or to the path of any gait file, such as `["../../../data/ga_gaits/stride_0.44.csv" "4.8" "start=pose"]` for the GA's own gait.
 
 ## The GA's gaits
-`data/ga_gaits/` holds the group's Part 1 output: 8 gaits from Kacper's GA, made by running it at several stride lengths (`ga-part1-python/sweep_strides.py`). `data/ga_gaits/cycle.json` says how they are played: 4.8 s per cycle, starting in the first pose. Our earlier GA's gaits are kept in `data/ga_gaits_earlier/` for comparison.
+`data/ga_gaits/` holds the group's Part 1 output: 8 gaits from the GA, made by running it at several stride lengths (`ga-part1-python/sweep_strides.py`). `data/ga_gaits/cycle.json` says how they are played: 4.8 s per cycle, starting in the first pose. Our earlier GA's gaits are kept in `data/ga_gaits_earlier/` for comparison.
 
 The sweep makes 10 strides, from 0.24 to 0.60, and all 10 pass the main run's checks. Strides 0.52 and 0.56 were left out: they walk within 0.01 m per cycle of a neighbour (0.48 and 0.60), so they would give the network near-identical speeds with different targets. The 8 kept gaits walk from 0.151 to 0.336 m per cycle.
 
-The final network (3 -> 128 -> 128 -> 24, tanh, Adam at 0.001) gets 0.22° RMSE on the test speed it never saw. A straight-line blend of the two neighbouring GA gaits gets 0.18° (`outputs/nn_speed/summary.txt`): these gaits change almost linearly with stride, so a blend is hard to beat on angles. What the network adds is one controller for any phase and speed, including speeds the GA has no gait for. Its feet are 0.36 cm from the GA's on average, it walks 98% of the GA's distance in Webots (95% at the test speed), and between the GA's speeds it walks within -5% to +2% of the speed asked for (`benchmark`). Its joints also move more smoothly: peak joint speed 0.30-0.39 rad/s against the GA gaits' 1.28-1.59 rad/s (`outputs/nn_speed/joint_speeds.txt`), and its feet slide less.
+The final network is 3 -> 16 -> 16 -> 24 (tanh, Adam at 0.001). 16x16 and 128x128 scored within 2% of each other in model selection (0.271° and 0.268°), so `train_speed` keeps the smaller one (744 weights instead of 20,120). On the test speed it never saw it gets 0.23° RMSE; a straight-line blend of the two neighbouring GA gaits gets 0.18° (`outputs/nn_speed/summary.txt`): these gaits change almost linearly with stride, so a blend is hard to beat there. Scored the same way as the network on the three validation speeds (blending only each fold's training gaits), the blend averages 0.289° against the network's 0.271° (`outputs/nn_speed/baseline.txt`): the blend is better at two of the three speeds, and the network wins clearly at the third, where the neighbouring gaits are far apart (0.277 to 0.336 m per cycle). What the network adds is one controller for any phase and speed, including speeds the GA has no gait for. Its feet are 0.34 cm from the GA's on average, it walks 98% of the GA's distance in Webots (95% at the test speed), and between the GA's speeds it walks within -5% to 0% of the speed asked for (`benchmark`). Its joints also move more smoothly: peak joint speed 0.31-0.39 rad/s against the GA gaits' 1.28-1.59 rad/s (`outputs/nn_speed/joint_speeds.txt`), and its feet slide less.
 
 To retrain on a new set of gaits:
 1. Put the gaits in `data/ga_gaits/`, one `<name>.csv` per gait. Each file has a header row of the 24 motor names, then 300 rows of motor angles in radians, legs in the order L1 L2 L3 L4 R4 R3 R2 R1, each (hip, thigh, knee). Add a `cycle.json` if they are played differently from 2 s per cycle with a standing start. You need at least 6 gaits from one family at different speeds.
@@ -70,5 +88,5 @@ The GA uses fixed seeds and gives the same gaits on any machine with the same Nu
 
 Webots physics is deterministic for a given version, so `measure_speeds` and `benchmark` repeat exactly with Webots R2025a. The trained network is committed (`part2_nn/models/speed_model.npz`), so `predict`, `benchmark`, `nn_plots` and `compare_pytorch` reproduce the numbers above without retraining.
 
-Retraining with `train_speed` can differ in the last decimal places on another computer, because the maths library may add numbers in a different order and those differences grow over training. That can change the selected architecture: 128x128 won the leave-one-speed-out comparison by only 0.003° over 16x16 (0.268° against 0.271°). In the same experiments 16x16 scored 0.225° on the test speed, against 0.222° for the final 128x128 model, so the conclusions do not change. Timings depend on the machine.
+Retraining with `train_speed` can differ in the last decimal places on another computer, because the maths library may add numbers in a different order and those differences grow over training. Model selection treats scores within 2% of the best as tied and keeps the smallest network, so a difference in the last decimal places does not change the choice (16x16 is 1.2% above the best, inside the 2% band). Timings depend on the machine and on how many threads the maths library uses, so the training times in `pytorch_comparison.txt` are not a fair speed comparison.
 

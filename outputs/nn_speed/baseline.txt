@@ -1,0 +1,6 @@
+speed             network    blend  (RMSE, deg)
+stride_0.28 (val)    0.194    0.175
+stride_0.36 (val)    0.204    0.198
+stride_0.48 (val)    0.414    0.494
+mean of the 3       0.271    0.289
+stride_0.40 (test)    0.226    0.183

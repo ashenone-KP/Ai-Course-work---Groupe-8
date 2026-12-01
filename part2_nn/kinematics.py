@@ -1,7 +1,7 @@
 """Geometry of the Webots spider (SpiderOctopod.proto): motor limits, leg forward kinematics and a
 3D pose plot. Everything the measuring and the plots need from the robot lives here.
 
-    cd spider_rebuild
+    cd "Group 8 - Course Work"
     python -m part2_nn.kinematics      # self-check
 
 Each leg: hip anchor on the 1.3 x 0.4 x 0.3 m body box -> coxa 0.5 m (raised 45 deg, turned by a

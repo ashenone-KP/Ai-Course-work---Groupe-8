@@ -1,6 +1,6 @@
-"""Generate a gait from the trained speed network (option A) at any speed.
+"""Generate a gait from the trained speed network at any speed.
 
-    cd spider_rebuild
+    cd "Group 8 - Course Work"
     python -m part2_nn.predict                    # the held-out test speed -> outputs/nn_speed_<speed>/
     python -m part2_nn.predict 0.18 0.24 0.30
 
@@ -29,6 +29,8 @@ from part2_nn.train_speed import MODEL_PATH
 def gait_for_speed(speed, model_path=MODEL_PATH):
     """Speed in metres per cycle -> (300, 24) motor angles from the saved network. Warns when the speed lies
     outside the training speeds: there the network extrapolates and its gait is a guess."""
+    if not np.isfinite(speed):
+        raise ValueError(f"speed must be a finite number of metres per cycle, got {speed}")
     model, extra = nn.load(model_path)
     if "speed_min" in extra and not float(extra["speed_min"]) <= speed <= float(extra["speed_max"]):
         print(f"warning: {speed:.3f} m/cycle is outside the training speeds "

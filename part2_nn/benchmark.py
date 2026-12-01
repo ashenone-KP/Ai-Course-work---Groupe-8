@@ -1,9 +1,9 @@
 """Benchmark the network-controlled gaits against the raw GA gaits, in Webots (run after train_speed).
 
-    cd spider_rebuild
+    cd "Group 8 - Course Work"
     python -m part2_nn.benchmark
 
-The module brief asks for "benchmarking the NN-controlled gait against the raw GA-generated baseline".
+The module's Moodle assessment page lists "benchmarking the NN-controlled gait against the raw GA-generated baseline".
 For every GA gait in data/ga_gaits/ the speed network is asked for a gait at that gait's measured speed;
 the two are compared on two measures:
 1. Foot position, a measure like the GA's: the GA scores its poses mainly by how closely the feet follow its

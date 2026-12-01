@@ -14,7 +14,7 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RUNS = os.path.join(HERE, "..", "..", "..", "outputs")             # spider_rebuild/outputs
+RUNS = os.path.join(HERE, "..", "..", "..", "outputs")             # the project folder's outputs/
 SETTLE_SECONDS = 1.5
 
 

@@ -4,7 +4,7 @@ No ML library is used: forward pass, backpropagation, loss, optimisers, mini-bat
 early stopping, saving/loading and a numerical gradient check are all here, so every step of
 learning can be explained and checked. PyTorch appears only in compare_pytorch.py.
 
-    model = MLP([3, 128, 128, 24], hidden="tanh", output="tanh")   # the speed network (train_speed.py picks the sizes)
+    model = MLP([3, 16, 16, 24], hidden="tanh", output="tanh")     # the speed network (train_speed.py picks the sizes)
     hist = train(model, X, Y, Xval, Yval, Adam(1e-3), epochs=500, batch_size=512, patience=40)
     save(model, "model.npz"); model, extra = load("model.npz")
 

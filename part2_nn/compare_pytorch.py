@@ -1,6 +1,6 @@
 """Compare the from-scratch numpy network with the same network in PyTorch (marking category 8).
 
-    cd spider_rebuild
+    cd "Group 8 - Course Work"
     python -m part2_nn.compare_pytorch        # after train_speed; needs torch
 
 The PyTorch model is built to be identical: same layer sizes and activations, the SAME initial

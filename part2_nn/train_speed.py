@@ -1,6 +1,6 @@
-"""Option A: train the speed-conditioned gait network and run the hyperparameter experiments.
+"""Train the speed-conditioned gait network and run the hyperparameter experiments.
 
-    cd spider_rebuild
+    cd "Group 8 - Course Work"
     python -m part2_nn.train_speed            # every experiment (parallel) + the final model
     python -m part2_nn.train_speed --quick    # 300 epochs per run, to check the pipeline
 
@@ -12,9 +12,10 @@ FOLDS and HELD_OUT are chosen from whatever GA gaits are in data/ga_gaits/ (spee
 Why: validating on random frames of the training gaits (first attempt) rewarded the models that
 memorised the training speeds best, and those were the worst on a new speed.
 
-Each experiment changes one setting of BASE. The final model is the single configuration with the
-lowest leave-one-speed-out error of all trained (combining each experiment's best setting was tried
-first: 128x128 + lr 0.03 + batch 16 together diverged, best epoch ~3, though each helped alone).
+Each experiment changes one setting of BASE. The final model is the smallest network (fewest weights) among
+the configurations within TIE (2%) of the lowest leave-one-speed-out error: with one seed and 3 folds,
+smaller differences are noise, and the simpler model is the safer choice (combining each experiment's best
+setting was tried first: 128x128 + lr 0.03 + batch 16 together diverged, best epoch ~3, though each helped alone).
 It is retrained on all non-test speeds for its folds' mean best epoch and saved to
 part2_nn/models/speed_model.npz with its input normalisation.
 Results in outputs/nn_speed/: experiments.json (all histories, for plots) and summary.txt.
@@ -53,6 +54,13 @@ LABEL = {"learning rate (Adam)": lambda c: f"lr {c['lr']:g}",
 
 OUT = os.path.join(ROOT, "outputs", "nn_speed")
 MODEL_PATH = os.path.join(ROOT, "part2_nn", "models", "speed_model.npz")
+TIE = 0.02          # leave-one-speed-out errors within 2% of the best count as tied (one seed, 3 folds)
+
+
+def n_weights(cfg):
+    """Number of weights and biases of a 3 -> hidden -> 24 network."""
+    sizes = [3, *cfg["sizes"], 24]
+    return sum(a * b + b for a, b in zip(sizes[:-1], sizes[1:]))
 
 
 def make_model(cfg):
@@ -107,8 +115,9 @@ def baseline():
 
 
 def main(argv=None):
-    """Every experiment x every fold in parallel, pick the configuration with the lowest leave-one-speed-out
-    error, retrain it on all non-test speeds, report the test speed and the blend baseline, save everything."""
+    """Every experiment x every fold in parallel, pick the smallest network within TIE of the lowest
+    leave-one-speed-out error, retrain it on all non-test speeds, report the test speed and the blend
+    baseline, save everything."""
     p = argparse.ArgumentParser()
     p.add_argument("--quick", action="store_true", help="300 epochs per run")
     args = p.parse_args(argv)
@@ -140,9 +149,16 @@ def main(argv=None):
                          f"  best epoch ~{r['best_epoch']:5d}  {r['seconds']:6.1f} s")
     print("\n".join(lines), flush=True)
 
-    # final: the configuration with the lowest leave-one-speed-out error of all trained, retrained on every
-    # frame of every non-test speed for its folds' mean number of epochs (best_epoch counts from 0, hence +1)
-    sel = min(results, key=lambda r: r["cv_rmse_deg"])
+    # final: the smallest network among the configurations tied (within TIE) with the lowest leave-one-speed-out
+    # error, retrained on every frame of every non-test speed for its folds' mean number of epochs
+    # (best_epoch counts from 0, hence +1)
+    best = min(r["cv_rmse_deg"] for r in results)
+    tied = [r for r in results if r["cv_rmse_deg"] <= best * (1 + TIE)]
+    sel = min(tied, key=lambda r: (n_weights(r["config"]), r["cv_rmse_deg"]))
+    lines.append(f"\nchoice: lowest leave-one-speed-out error {best:.4f} deg; within {TIE:.0%} of it: "
+                 + ", ".join(f"{r['label']} {r['cv_rmse_deg']:.4f} deg ({n_weights(r['config'])} weights)" for r in tied)
+                 + "; the smallest is kept")
+    print(lines[-1], flush=True)
     final = sel["config"]
     epochs = sel["best_epoch"] + 1
     data = build(val_frac=0)

@@ -1,10 +1,11 @@
-"""Option A dataset: the GA's output turned into a supervised training set.
+"""The speed network's dataset: the GA's output turned into a supervised training set.
 [sin phase, cos phase, speed] -> 24 Webots motor angles.
 
-    cd spider_rebuild
+    cd "Group 8 - Course Work"
     python -m part2_nn.speed_data      # self-check
 
-The pipeline (the module brief: "the GA as the data generator and the NN as the controller"):
+The pipeline (the module's Moodle assessment page: "using evolutionary computing (GA) as the data generator and
+connectionist AI (NN) as the controller"):
     1. Part 1's GA (ga-part1-python/sweep_strides.py) is run at several stride lengths, the same GA and
        settings each time, so it gives one family of gaits where only the stride differs. Neighbouring
        strides are similar gaits, which is what makes interpolating between them meaningful.
@@ -75,7 +76,7 @@ def choose_splits(runs):
     test = order[len(order) // 2]
     inner = [r for r in order[1:-1] if r != test]
     if not inner:
-        raise SystemExit(f"option A needs at least 4 gaits at different speeds ({MIN_GAITS} or more recommended)")
+        raise SystemExit(f"the speed network needs at least 4 gaits at different speeds ({MIN_GAITS} or more recommended)")
     folds = tuple(chunk[0] for chunk in np.array_split(np.array(inner, dtype=object), min(3, len(inner))))
     return test, folds
 
@@ -107,18 +108,19 @@ def inputs(speed, speed_mean, speed_std, n=FRAMES):
     return np.column_stack([np.sin(phase), np.cos(phase), np.full(n, (speed - speed_mean) / speed_std)])
 
 
-def neighbours(run):
-    """The nearest slower and faster gaits to `run`, for the blend baseline."""
-    others = sorted((r for r in RUNS if r != run), key=RUNS.get)
+def neighbours(run, exclude=()):
+    """The nearest slower and faster gaits to `run` (leaving out `exclude`), for the blend baseline."""
+    others = sorted((r for r in RUNS if r != run and r not in exclude), key=RUNS.get)
     lower = [r for r in others if RUNS[r] < RUNS[run]]
     upper = [r for r in others if RUNS[r] > RUNS[run]]
     return lower[-1], upper[0]
 
 
-def blend(run):
+def blend(run, exclude=()):
     """No-learning baseline: `run`'s gait guessed by mixing its two neighbouring gaits linearly by speed
-    -> (300, 24) radians. What the network has to beat."""
-    lo, hi = neighbours(run)
+    -> (300, 24) radians. What the network has to beat. `exclude`: gaits the blend may not use (to score it
+    on a validation speed with only that fold's training gaits, as the network is scored)."""
+    lo, hi = neighbours(run, exclude)
     w = (RUNS[run] - RUNS[lo]) / (RUNS[hi] - RUNS[lo])
     return (1 - w) * load_frames(lo) + w * load_frames(hi)
 
@@ -157,6 +159,9 @@ if __name__ == "__main__":
     f2 = build(val_run=FOLDS[0])
     assert len(f2["X_train"]) == (len(RUNS) - 2) * FRAMES and np.isclose(f2["X_val"][0, 2], (RUNS[FOLDS[0]] - d["speed_mean"]) / d["speed_std"])
     assert len(build(val_frac=0)["X_train"]) == (len(RUNS) - 1) * FRAMES     # final model: every training frame
+    # the fold baseline never blends with the test gait; the default blend is unchanged by `exclude`
+    assert all(HELD_OUT not in neighbours(f, (HELD_OUT,)) for f in FOLDS)
+    assert neighbours(FOLDS[0]) == neighbours(FOLDS[0], ())
     # the splits must also work for a different GA's gait set (4 is the minimum, 6+ recommended)
     assert choose_splits({"a": .05, "b": .10, "c": .15, "d": .20}) == ("c", ("b",))
     assert choose_splits({k: v for k, v in zip("abcdef", (.05, .1, .15, .2, .25, .3))}) == ("d", ("b", "c", "e"))

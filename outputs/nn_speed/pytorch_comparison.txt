@@ -1,6 +1,6 @@
-config {'sizes': [128, 128], 'hidden': 'tanh', 'opt': 'adam', 'lr': 0.001, 'batch': 64, 'l2': 0.0, 'epochs': 3000, 'patience': 300, 'seed': 0}, 1244 epochs, float64, same initial weights and batches
+config {'sizes': [16, 16], 'hidden': 'tanh', 'opt': 'adam', 'lr': 0.001, 'batch': 64, 'l2': 0.0, 'epochs': 3000, 'patience': 300, 'seed': 0}, 1310 epochs, float64, same initial weights and batches
 gradient agreement on one batch: max |numpy - torch autograd| = 2.78e-17
-final training loss: numpy 8.154296e-06  torch 8.154296e-06
-largest weight difference after training: 1.73e-14
-held-out test speed RMSE: numpy 0.222 deg  torch 0.222 deg
-training time: numpy 102.1 s  torch 78.1 s (1 thread)
+final training loss: numpy 8.029973e-06  torch 8.029973e-06
+largest weight difference after training: 1.23e-14
+held-out test speed RMSE: numpy 0.226 deg  torch 0.226 deg
+training time: numpy 29.9 s  torch 42.6 s (1 thread)

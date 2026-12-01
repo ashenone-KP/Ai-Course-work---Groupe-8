@@ -1,6 +1,6 @@
 """Step 1 of the data pipeline: check every GA gait and measure its real speed in Webots.
 
-    cd spider_rebuild
+    cd "Group 8 - Course Work"
     python -m part2_nn.measure_speeds          # -> data/ga_gaits/speeds.json + physics_check.txt
     python -m part2_nn.measure_speeds --check  # self-check of the file check only (no Webots)
 
@@ -8,7 +8,7 @@ Put the GA's gaits in data/ga_gaits/ as <name>.csv, one gait per file, in the fo
 a header row with the 24 Webots motor names, then 300 rows (one cycle; its length and how a walk starts
 are in cycle.json) of 24 motor angles in radians, legs in the brief's order L1 L2 L3 L4 R4 R3 R2 R1,
 each (hip, thigh, knee).
-For option A the gaits should be one family at different speeds (the same GA run at several strides,
+For the speed network the gaits should be one family at different speeds (the same GA run at several strides,
 ga-part1-python/sweep_strides.py), at least MIN_GAITS of them: the network interpolates between
 neighbouring speeds, which only means something if neighbouring gaits are similar.
 
@@ -34,7 +34,7 @@ from part2_nn.kinematics import FRAMES, MOTOR_HI, MOTOR_LO, MOTOR_NAMES
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GA_DIR = os.path.join(ROOT, "data", "ga_gaits")
 SPEEDS = os.path.join(GA_DIR, "speeds.json")
-MIN_GAITS = 6               # option A: test + 3 validation speeds + the slowest and fastest kept for training
+MIN_GAITS = 6               # test + 3 validation speeds + the slowest and fastest kept for training
 LIMIT_TOL = 1e-6            # rounding slack on the motor limits (training targets must fit inside them)
 
 
@@ -47,6 +47,8 @@ def check(path):
     frames = np.loadtxt(path, delimiter=",", skiprows=1, encoding="utf-8-sig")
     if frames.shape != (FRAMES, 24):
         raise ValueError(f"{path}: expected {FRAMES} rows x 24 angles, got {frames.shape}")
+    if not np.isfinite(frames).all():                    # NaN fails every comparison, so check it before the limits
+        raise ValueError(f"{path}: contains NaN or infinite angles")
     if (frames < MOTOR_LO - LIMIT_TOL).any() or (frames > MOTOR_HI + LIMIT_TOL).any():
         raise ValueError(f"{path}: angles outside the motor limits (radians expected, not degrees?)")
     return frames
@@ -79,11 +81,11 @@ def main():
                      f"{8 - m.get('idle_legs', 0):11.0f}/8{flag}")
     print("\n".join(table))
     v = np.sort(list(speeds.values()))
-    if len(v) < 4:          # fewer than option A can train on at all: likely a Webots problem, so keep the old file
+    if len(v) < 4:          # fewer than the speed network can train on at all: likely a Webots problem, so keep the old file
         raise SystemExit(f"only {len(v)} gaits measured successfully: {SPEEDS} NOT written (the old one is kept). "
                          "Check the 'walk failed' messages above, or the gaits that fell.")
     if len(v) < MIN_GAITS:
-        print(f"warning: only {len(v)} usable gaits; option A needs at least {MIN_GAITS}")
+        print(f"warning: only {len(v)} usable gaits; the speed network needs at least {MIN_GAITS}")
     if (np.diff(v) < 0.01).any():
         print("warning: two gaits within 0.01 m/cycle of each other: the network gets near-identical inputs "
               "with different targets; keep one of them")
@@ -108,7 +110,10 @@ def _self_check():
 
     assert check(write("good.csv", good)).shape == (FRAMES, 24)
     assert check(write("bom.csv", good, encoding="utf-8-sig")).shape == (FRAMES, 24)
+    nan = good.copy()
+    nan[5, 3] = np.nan
     for name, frames, header in (("degrees.csv", good + 60.0, ",".join(MOTOR_NAMES)),
+                                 ("nan.csv", nan, ",".join(MOTOR_NAMES)),
                                  ("short.csv", good[:100], ",".join(MOTOR_NAMES)),
                                  ("header.csv", good, ",".join(reversed(MOTOR_NAMES)))):
         try:
@@ -116,7 +121,7 @@ def _self_check():
         except ValueError:
             continue
         raise AssertionError(f"check() accepted {name}")
-    print("measure_speeds self-check passed: good and BOM files accepted; degrees, short file, wrong header rejected")
+    print("measure_speeds self-check passed: good and BOM files accepted; degrees, NaN, short file, wrong header rejected")
 
 
 if __name__ == "__main__":

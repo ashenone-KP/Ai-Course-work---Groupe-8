@@ -19,7 +19,7 @@ import numpy as np
 
 from part2_nn.kinematics import MOTOR_NAMES
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # spider_rebuild
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # the project folder
 WORLDS = os.path.join(ROOT, "webots", "worlds")
 # Webots R2025a's default install folder on Windows; set WEBOTS_EXE when it is elsewhere
 WEBOTS = os.environ.get("WEBOTS_EXE", os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Webots",

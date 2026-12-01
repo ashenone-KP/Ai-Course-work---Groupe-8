@@ -1,15 +1,18 @@
-"""Figures for option A (speed network). Run after train_speed:
+"""Figures for the speed network. Run after train_speed:
 
-    cd spider_rebuild
+    cd "Group 8 - Course Work"
     python -m part2_nn.nn_plots          # -> outputs/nn_speed/*.png
 
     loss_curves.png        training loss of the final model + validation loss of its 3 folds
-    lr_sweep.png           leave-one-speed-out error vs learning rate, Adam and SGD + momentum
-    experiments.png        error of every configuration: choosing score and held-out test speed
+    lr_sweep.png           leave-one-speed-out error vs learning rate, Adam and SGD + momentum, with the blend
+                           scored on the same validation speeds
+    experiments.png        error of every configuration: choosing score and held-out test speed, with the blend
+                           on each (validation speeds and test speed)
     predicted_vs_target.png  joint angles over the cycle on the held-out speed: GA target, network,
                            and the no-learning baseline (blend of the neighbouring gaits)
     poses.png              3D poses at 4 points of the cycle: GA target vs network
     joint_speeds.txt       peak joint speed (rad/s) of every GA gait and of the network's gait at the same speed
+    baseline.txt           network vs blend, speed by speed: the 3 validation speeds and the test speed
 """
 import json
 import os
@@ -21,7 +24,7 @@ import numpy as np
 
 from part2_nn.kinematics import MOTOR_NAMES, plot_pose
 from part2_nn.predict import gait_for_speed
-from part2_nn.speed_data import HELD_OUT, RUNS, blend, load_frames
+from part2_nn.speed_data import FOLDS, HELD_OUT, RUNS, blend, load_frames
 from part2_nn.train_speed import OUT
 from part2_nn.webots import GA_PERIOD_S
 
@@ -49,13 +52,21 @@ def loss_curves(res):
     return _save(fig, "loss_curves.png")
 
 
+def fold_baseline():
+    """The blend scored the way the network's settings are chosen: on each validation speed, mixing only that
+    fold's training gaits (never the test gait) -> mean RMSE (deg) over the folds, comparable to the curves."""
+    return float(np.mean([np.degrees(np.sqrt(np.mean((blend(f, exclude=(HELD_OUT,)) - load_frames(f)) ** 2)))
+                          for f in FOLDS]))
+
+
 def lr_sweep(res):
-    """Leave-one-speed-out error against learning rate, for Adam and SGD with momentum, with the blend baseline."""
+    """Leave-one-speed-out error against learning rate, for Adam and SGD with momentum, with the blend baseline
+    scored on the same validation speeds."""
     fig, ax = plt.subplots(figsize=(7, 4))
     for name, style in (("learning rate (Adam)", "o-"), ("learning rate (SGD + momentum 0.9)", "s--")):
         runs = res["experiments"][name]
         ax.semilogx([r["config"]["lr"] for r in runs], [r["cv_rmse_deg"] for r in runs], style, label=name)
-    ax.axhline(res["baseline_rmse_deg"], color="k", ls=":", label="baseline (blend of neighbours)")
+    ax.axhline(fold_baseline(), color="k", ls=":", label="blend of neighbours, same validation speeds")
     ax.set(xlabel="Learning rate", ylabel="Leave-one-speed-out RMSE (deg)", title="Learning-rate sweep")
     ax.grid(alpha=0.3, which="both")
     ax.legend(fontsize=8)
@@ -65,13 +76,15 @@ def lr_sweep(res):
 def experiments(res):
     """Every experiment's leave-one-speed-out error (which chose the settings) next to its test error (reported)."""
     names = list(res["experiments"])
+    fold_blend = fold_baseline()
     fig, axes = plt.subplots(len(names), 1, figsize=(8, 2.3 * len(names)))
     for ax, name in zip(axes, names):
         runs = res["experiments"][name]
         x = np.arange(len(runs))
         ax.bar(x - 0.2, [r["cv_rmse_deg"] for r in runs], 0.4, label="leave-one-speed-out (chooses)")
         ax.bar(x + 0.2, [r["test_rmse_deg"] for r in runs], 0.4, label="held-out test speed (reported)")
-        ax.axhline(res["baseline_rmse_deg"], color="k", ls=":", lw=1)
+        ax.axhline(fold_blend, color="tab:blue", ls=":", lw=1, label="blend, validation speeds")
+        ax.axhline(res["baseline_rmse_deg"], color="tab:orange", ls=":", lw=1, label="blend, test speed")
         ax.set_xticks(x, [r["label"] for r in runs], fontsize=8)
         ax.set(title=name, ylabel="RMSE (deg)")
     axes[0].legend(fontsize=8)
@@ -128,8 +141,25 @@ def joint_speeds():
     return path
 
 
+def baseline_table(res):
+    """The final configuration against the blend on each validation speed (the network's fold model; the blend from
+    that fold's training gaits only) and on the test speed (final model; blend of the test gait's neighbours)."""
+    def blend_err(run, exclude):
+        return np.degrees(np.sqrt(np.mean((blend(run, exclude=exclude) - load_frames(run)) ** 2)))
+    lines = [f"{'speed':16s} {'network':>8s} {'blend':>8s}  (RMSE, deg)"]
+    for f in res["final"]["loso"]["folds"]:
+        lines.append(f"{f['val_run'] + ' (val)':16s} {f['val_rmse_deg']:8.3f} {blend_err(f['val_run'], (HELD_OUT,)):8.3f}")
+    lines.append(f"{'mean of the 3':16s} {res['final']['loso']['cv_rmse_deg']:8.3f} {fold_baseline():8.3f}")
+    lines.append(f"{HELD_OUT + ' (test)':16s} {res['final']['test_rmse_deg']:8.3f} {res['baseline_rmse_deg']:8.3f}")
+    path = os.path.join(OUT, "baseline.txt")
+    with open(path, "w") as fh:
+        fh.write("\n".join(lines) + "\n")
+    return path
+
+
 if __name__ == "__main__":
     with open(os.path.join(OUT, "experiments.json")) as f:
         res = json.load(f)
-    for p in (loss_curves(res), lr_sweep(res), experiments(res), predicted_vs_target(), poses(), joint_speeds()):
+    for p in (loss_curves(res), lr_sweep(res), experiments(res), predicted_vs_target(), poses(), joint_speeds(),
+              baseline_table(res)):
         print(p)

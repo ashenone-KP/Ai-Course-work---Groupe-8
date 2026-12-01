@@ -2,7 +2,7 @@
 
     controllerArgs ["<folder with best_gait.csv>", "cycles=4", "period=4.8", "start=pose"]   (run headless by part2_nn/webots.py)
 
-The gait is a folder (absolute, or relative to spider_rebuild/) holding best_gait.csv: a header row of the
+The gait is a folder (absolute, or relative to the project folder) holding best_gait.csv: a header row of the
 24 motor names, then 300 rows of motor angles = one cycle, played in `period` seconds. The robot stands up, that state
 is saved, the gait's first pose is taken over 1.5 s, then `cycles` cycles are played, interpolating
 between frames every physics step. Every step the body position and orientation and the 24 measured joint
@@ -20,7 +20,7 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))      # spider_rebuild
+ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))      # the project folder
 sys.path.insert(0, ROOT)
 
 import numpy as np                                                   # noqa: E402 (needs the path above)

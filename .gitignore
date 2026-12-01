@@ -16,6 +16,6 @@ outputs/*
 .*.jpg
 *.mp4
 
-# Kacper's GA run outputs (results/ and the playback gait) are kept in git as evidence; only the
+# The GA's run outputs (results/ and the playback gait) are kept in git as evidence; only the
 # playback controller's own physics test report is not.
 ga-part1-python/Webots GA/controllers/ga_playback/physics_test.json

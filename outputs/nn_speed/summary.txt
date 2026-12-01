@@ -2,42 +2,44 @@ baseline (blend of the neighbouring gaits): test RMSE 0.18 deg, mean abs 0.14 de
 per configuration: leave-one-speed-out RMSE (used to choose) | test-speed RMSE (reported only)
 
 learning rate (Adam)
-  lr 0.0003  LOSO  0.29 deg | test  0.22 deg  best epoch ~ 1219   590.7 s
-  lr 0.001   LOSO  0.28 deg | test  0.27 deg  best epoch ~ 1053   532.3 s
-  lr 0.003   LOSO  0.28 deg | test  0.28 deg  best epoch ~  753   491.0 s
-  lr 0.01    LOSO  0.30 deg | test  0.28 deg  best epoch ~  408   281.8 s
-  lr 0.03    LOSO  0.40 deg | test  0.37 deg  best epoch ~  152   187.1 s
+  lr 0.0003  LOSO  0.29 deg | test  0.22 deg  best epoch ~ 1219   571.3 s
+  lr 0.001   LOSO  0.28 deg | test  0.27 deg  best epoch ~ 1053   512.8 s
+  lr 0.003   LOSO  0.28 deg | test  0.28 deg  best epoch ~  753   402.5 s
+  lr 0.01    LOSO  0.30 deg | test  0.28 deg  best epoch ~  408   280.3 s
+  lr 0.03    LOSO  0.40 deg | test  0.37 deg  best epoch ~  152   185.4 s
 
 learning rate (SGD + momentum 0.9)
-  lr 0.003   LOSO  1.58 deg | test  1.46 deg  best epoch ~ 2998   861.4 s
-  lr 0.01    LOSO  0.87 deg | test  0.82 deg  best epoch ~ 2996   862.2 s
-  lr 0.03    LOSO  0.48 deg | test  0.41 deg  best epoch ~ 2989   888.5 s
-  lr 0.1     LOSO  0.39 deg | test  0.30 deg  best epoch ~ 2958   860.9 s
-  lr 0.3     LOSO  0.34 deg | test  0.25 deg  best epoch ~ 2101   841.4 s
+  lr 0.003   LOSO  1.58 deg | test  1.46 deg  best epoch ~ 2998   681.6 s
+  lr 0.01    LOSO  0.87 deg | test  0.82 deg  best epoch ~ 2996   690.4 s
+  lr 0.03    LOSO  0.48 deg | test  0.41 deg  best epoch ~ 2989   689.4 s
+  lr 0.1     LOSO  0.39 deg | test  0.30 deg  best epoch ~ 2958   681.9 s
+  lr 0.3     LOSO  0.34 deg | test  0.25 deg  best epoch ~ 2101   633.0 s
 
 hidden activation
-  tanh       LOSO  0.28 deg | test  0.27 deg  best epoch ~ 1053   532.3 s
-  relu       LOSO  0.53 deg | test  0.86 deg  best epoch ~ 1873   833.9 s
-  sigmoid    LOSO  0.30 deg | test  0.22 deg  best epoch ~ 1203   666.4 s
+  tanh       LOSO  0.28 deg | test  0.27 deg  best epoch ~ 1053   512.8 s
+  relu       LOSO  0.53 deg | test  0.86 deg  best epoch ~ 1873   618.1 s
+  sigmoid    LOSO  0.30 deg | test  0.22 deg  best epoch ~ 1203   575.1 s
 
 architecture
-  16x16      LOSO  0.27 deg | test  0.22 deg  best epoch ~ 1309   300.5 s
-  32x32      LOSO  0.28 deg | test  0.25 deg  best epoch ~  874   265.9 s
-  64x64      LOSO  0.28 deg | test  0.27 deg  best epoch ~ 1053   532.3 s
-  128x128    LOSO  0.27 deg | test  0.29 deg  best epoch ~ 1243  1001.3 s
-  64         LOSO  0.28 deg | test  0.24 deg  best epoch ~ 1300   476.7 s
-  64x64x64   LOSO  0.28 deg | test  0.28 deg  best epoch ~  857   661.5 s
+  16x16      LOSO  0.27 deg | test  0.22 deg  best epoch ~ 1309   258.0 s
+  32x32      LOSO  0.28 deg | test  0.25 deg  best epoch ~  874   245.2 s
+  64x64      LOSO  0.28 deg | test  0.27 deg  best epoch ~ 1053   512.8 s
+  128x128    LOSO  0.27 deg | test  0.29 deg  best epoch ~ 1243   747.4 s
+  64         LOSO  0.28 deg | test  0.24 deg  best epoch ~ 1300   375.7 s
+  64x64x64   LOSO  0.28 deg | test  0.28 deg  best epoch ~  857   465.1 s
 
 batch size
-  batch 16   LOSO  0.28 deg | test  0.26 deg  best epoch ~  580   539.9 s
-  batch 64   LOSO  0.28 deg | test  0.27 deg  best epoch ~ 1053   532.3 s
-  batch 256  LOSO  0.33 deg | test  0.34 deg  best epoch ~ 1195   483.3 s
+  batch 16   LOSO  0.28 deg | test  0.26 deg  best epoch ~  580   420.4 s
+  batch 64   LOSO  0.28 deg | test  0.27 deg  best epoch ~ 1053   512.8 s
+  batch 256  LOSO  0.33 deg | test  0.34 deg  best epoch ~ 1195   349.5 s
 
 weight decay (L2)
-  l2 0       LOSO  0.28 deg | test  0.27 deg  best epoch ~ 1053   532.3 s
-  l2 0.0001  LOSO  1.02 deg | test  0.99 deg  best epoch ~  406   321.7 s
-  l2 0.001   LOSO  2.05 deg | test  1.90 deg  best epoch ~   10   175.7 s
-  l2 0.01    LOSO  4.37 deg | test  4.54 deg  best epoch ~  836   370.9 s
+  l2 0       LOSO  0.28 deg | test  0.27 deg  best epoch ~ 1053   512.8 s
+  l2 0.0001  LOSO  1.02 deg | test  0.99 deg  best epoch ~  406   263.2 s
+  l2 0.001   LOSO  2.05 deg | test  1.90 deg  best epoch ~   10   121.5 s
+  l2 0.01    LOSO  4.37 deg | test  4.54 deg  best epoch ~  836   258.9 s
 
-final {'sizes': [128, 128], 'hidden': 'tanh', 'opt': 'adam', 'lr': 0.001, 'batch': 64, 'l2': 0.0, 'epochs': 3000, 'patience': 300, 'seed': 0}
-  LOSO 0.27 deg; trained 1244 epochs on all 2100 frames of the 7 non-test speeds; test-speed RMSE 0.22 deg, mean abs 0.17 deg (68.0 s)
+choice: lowest leave-one-speed-out error 0.2676 deg; within 2% of it: 16x16 0.2709 deg (744 weights), 128x128 0.2676 deg (20120 weights); the smallest is kept
+
+final {'sizes': [16, 16], 'hidden': 'tanh', 'opt': 'adam', 'lr': 0.001, 'batch': 64, 'l2': 0.0, 'epochs': 3000, 'patience': 300, 'seed': 0}
+  LOSO 0.27 deg; trained 1310 epochs on all 2100 frames of the 7 non-test speeds; test-speed RMSE 0.23 deg, mean abs 0.18 deg (16.5 s)

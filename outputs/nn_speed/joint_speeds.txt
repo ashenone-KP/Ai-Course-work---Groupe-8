@@ -1,6 +1,6 @@
 peak joint speed (rad/s) at the GA's pace; the motors allow 2.0, our cap is 1.9
 GA gait         m/cycle     GA  network
-stride_0.24       0.151   1.30     0.30
+stride_0.24       0.151   1.30     0.31
 stride_0.28       0.177   1.34     0.31
 stride_0.32       0.202   1.59     0.31
 stride_0.36       0.222   1.28     0.31
