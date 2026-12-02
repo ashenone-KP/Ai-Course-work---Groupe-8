@@ -58,7 +58,7 @@ def foot_positions(poses):
 
 def export_webots_gait(phase, foot_displacements, folder=CONTROLLER):
     # Returns the motor angles and their checks. folder=None skips writing the
-    # playback files (sweep_strides.py writes its gaits elsewhere).
+    # playback files (the sweep writes its gaits to results/stride_family).
     # Start with the supplied robot's standing angles, mirrored left and right.
     # Repeat the three motor position limits for each leg.
     neutral = np.column_stack((np.zeros(8), -1.07 * SIDE, 0.58 * SIDE)).ravel()

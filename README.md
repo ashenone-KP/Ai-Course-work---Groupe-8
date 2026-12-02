@@ -9,8 +9,8 @@ Each part is checked two ways. The GA scores its poses mainly on foot positions 
 ```
 ga-part1-python/        Part 1, the GA: ga.py (the GA: fitness, selection, crossover, mutation, elitism,
                         one search per frame), run_part1.py (walking pattern, checks, operator comparison,
-                        plots; one gait), webots_mapping.py (the same GA on the Webots legs),
-                        sweep_strides.py (the gait family for Part 2), and its own Webots world and
+                        plots and the stride sweep), webots_mapping.py (the same GA on the Webots legs),
+                        and its own Webots world and
                         playback controller in "Webots GA/"
 data/ga_gaits/          the GA's gaits (<name>.csv: 300 frames x 24 motor angles) + speeds.json (measured)
                         + physics_check.txt (each GA gait walked in Webots: the GA's validation in physics)
@@ -38,7 +38,7 @@ Unzip the submission and run these from the folder that contains `Group 8 - Cour
 cd "Group 8 - Course Work/ga-part1-python"
 pip install -r requirements.txt
 python run_part1.py                        # Part 1: the GA's own run (stride 0.44): checks, plots, operator comparison -> results/
-python sweep_strides.py                    # the GA at 10 strides (~1.5 min) -> results/stride_family/ (copy all but stride_0.52 and 0.56 to data/ga_gaits/)
+python run_part1.py --sweep                # the GA at 10 strides (~1.5 min) -> results/stride_family/ (copy all but stride_0.52 and 0.56 to data/ga_gaits/)
 cd ..
 python -m part2_nn.nn                      # network self-check, including the gradient check
 python -m part2_nn.measure_speeds          # (needs Webots) GA gaits: check them, walk them in Webots -> speeds + physics check
@@ -76,7 +76,7 @@ There are two Webots worlds, both using the robot in `webots/protos/`:
 To watch a network gait, open `webots/worlds/spider.wbt` in Webots. Its robot runs `gait_player` on `nn_speed_0.290`, a network gait at a speed the GA has no gait for (between its 0.277 and 0.310), played at the GA gaits' 4.8 s per cycle and started in its first pose (`start=pose`). Change `controllerArgs` to another folder in `outputs/` (after `python -m part2_nn.predict <speed>`), or to the path of any gait file, such as `["../../../data/ga_gaits/stride_0.44.csv" "4.8" "start=pose"]` for the GA's own gait.
 
 ## The GA's gaits
-`data/ga_gaits/` holds the group's Part 1 output: 8 gaits from the GA, made by running it at several stride lengths (`ga-part1-python/sweep_strides.py`). `data/ga_gaits/cycle.json` says how they are played: 4.8 s per cycle, starting in the first pose.
+`data/ga_gaits/` holds the group's Part 1 output: 8 gaits from the GA, made by running it at several stride lengths (`python ga-part1-python/run_part1.py --sweep` from the repository root). `data/ga_gaits/cycle.json` says how they are played: 4.8 s per cycle, starting in the first pose.
 
 The sweep makes 10 strides, from 0.24 to 0.60, and all 10 pass the main run's checks. Strides 0.52 and 0.56 were left out: they walk within 0.01 m per cycle of a neighbour (0.48 and 0.60), so they would give the network near-identical speeds with different targets. The 8 kept gaits walk from 0.151 to 0.336 m per cycle.
 
@@ -88,7 +88,7 @@ To retrain on a new set of gaits:
 3. Rerun everything from `train_speed` down. The test and validation speeds are chosen from the gaits present (`speed_data.choose_splits`), so nothing else needs editing.
 
 ## Reproducing the results
-The GA uses fixed seeds and gives the same gaits on any machine with the same NumPy random streams: run on two different computers, `sweep_strides.py` and `run_part1.py` produced byte-identical gaits and operator comparisons. `requirements.txt` lists the tested versions (numpy 2.5.4, matplotlib 3.11.2); a much newer NumPy may change its random streams and so the gaits.
+The GA uses fixed seeds and gives the same gaits on any machine with the same NumPy random streams: the single-gait and stride-sweep runs produced byte-identical gaits and operator comparisons on two different computers. `requirements.txt` lists the tested versions (numpy 2.5.4, matplotlib 3.11.2); a much newer NumPy may change its random streams and so the gaits.
 
 Webots physics is deterministic for a given version, so `measure_speeds` and `benchmark` repeat exactly with Webots R2025a. The trained network is committed (`part2_nn/models/speed_model.npz`), so `predict`, `benchmark`, `nn_plots` and `compare_pytorch` reproduce the numbers above without retraining.
 

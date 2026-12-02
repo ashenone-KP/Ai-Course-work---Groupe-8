@@ -1,14 +1,17 @@
-"""Generate the M33174 reference gait, its evaluation plots and Webots playback files."""
+"""Generate the M33174 reference gait, or sweep ten strides for Part 2."""
 
+import argparse
 import csv
+import json
 import math
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 
 from ga import FIRST_SETTINGS, FOLLOW_SETTINGS, LEG_ORDER, SEED, evolve_cycle, pose_fitness, search_pose
-from webots_mapping import export_webots_gait
+from webots_mapping import FRAME_SECONDS, MOTORS, export_webots_gait
 
 
 # Generate the results next to the script, regardless of the terminal's current folder.
@@ -16,6 +19,8 @@ RESULTS = Path(__file__).resolve().parent / "results"
 # Use 300 equally spaced samples from phase 0 up to, but excluding, phase 1.
 # Phase 1 would repeat the starting point of the same walking cycle.
 PHASE = np.arange(300) / 300
+# The reference gait uses 0.44. Above 0.60 the measured walking speed stops rising.
+STRIDES = tuple(round(stride, 2) for stride in np.arange(0.24, 0.601, 0.04))
 
 # The lecturer's model places the eight leg bases around an ellipse. BASE_YAW is
 # the outward direction of each leg at zero coxa angle, in the order in ga.LEG_ORDER.
@@ -68,7 +73,7 @@ def walking_targets(neutral_feet, stride=0.44):
     # Stride and lift are in model units. A duty fraction of 0.60 keeps a leg in
     # stance for 60% of the cycle. The two groups briefly overlap on the floor
     # because each group is in stance for more than half a cycle.
-    # The stride sets the walking speed. sweep_strides.py runs the GA at several strides.
+    # The stride sets the walking speed. The sweep repeats this plan at several strides.
     height, duty = 0.20, 0.60
     # Store the desired XYZ for each foot and mark whether it is supporting the body.
     targets = np.zeros((len(PHASE), 8, 3))
@@ -268,6 +273,49 @@ def main():
     print(f"{len(checks)} checks passed. Results saved in {RESULTS}.")
 
 
+def gait_for_stride(stride):
+    """Generate and check a single Webots gait for the stride sweep."""
+    neutral_feet = foot_positions(np.array([NEUTRAL]))[0]
+    targets, stance = walking_targets(neutral_feet, stride)
+    angles, history, seam_before = evolve_cycle(
+        targets, NEUTRAL, foot_positions, (LOWER, UPPER), FOLLOW_SETTINGS, FIRST_SETTINGS, SEED
+    )
+    feet = foot_positions(angles)
+    try:
+        check_gait(angles, feet, targets, stance, neutral_feet[0, 2], history, seam_before)
+        mapped, metrics = export_webots_gait(PHASE, feet - neutral_feet, folder=None)
+    except ValueError as error:
+        return stride, None, str(error)
+    return stride, mapped, metrics
+
+
+def run_stride_sweep():
+    """Write the stride gaits that pass validation in the format Part 2 reads."""
+    output_dir = RESULTS / "stride_family"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    with ProcessPoolExecutor() as pool:
+        results = list(pool.map(gait_for_stride, STRIDES))
+
+    for stride, mapped, result in results:
+        path = output_dir / f"stride_{stride:.2f}.csv"
+        if mapped is None:
+            path.unlink(missing_ok=True)  # Remove the previous result for a failed stride.
+            print(f"stride {stride:.2f}: left out ({result})")
+            continue
+        print(f"stride {stride:.2f}: kept, worst foot error {result['webots_max_foot_error_m'] * 100:.2f} cm, "
+              f"peak joint speed {result['max_motor_speed_rad_s']:.2f} rad/s")
+        write_csv(path.relative_to(RESULTS), MOTORS, mapped)
+
+    cycle = {"period_s": len(PHASE) * FRAME_SECONDS, "start": "pose"}
+    (output_dir / "cycle.json").write_text(json.dumps(cycle) + "\n", encoding="utf-8")
+    print(f"saved to {output_dir}")
+
+
 # Run the pipeline when this file is launched as a script.
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sweep", action="store_true", help="generate the ten-stride gait sweep")
+    if parser.parse_args().sweep:
+        run_stride_sweep()
+    else:
+        main()

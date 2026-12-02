@@ -9,7 +9,7 @@ a header row with the 24 Webots motor names, then 300 rows (one cycle; its lengt
 are in cycle.json) of 24 motor angles in radians, legs in the brief's order L1 L2 L3 L4 R4 R3 R2 R1,
 each (hip, thigh, knee).
 For the speed network the gaits should be one family at different speeds (the same GA run at several strides,
-ga-part1-python/sweep_strides.py), at least MIN_GAITS of them: the network interpolates between
+ga-part1-python/run_part1.py --sweep), at least MIN_GAITS of them: the network interpolates between
 neighbouring speeds, which only means something if neighbouring gaits are similar.
 
 Each gait is checked (shape, motor names, angles inside the motor limits), then walked 4 cycles in

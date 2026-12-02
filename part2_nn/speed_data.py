@@ -6,7 +6,7 @@
 
 The pipeline (the module's Moodle assessment page: "using evolutionary computing (GA) as the data generator and
 connectionist AI (NN) as the controller"):
-    1. Part 1's GA (ga-part1-python/sweep_strides.py) is run at several stride lengths, the same GA and
+    1. Part 1's GA (ga-part1-python/run_part1.py --sweep) is run at several stride lengths, the same GA and
        settings each time, so it gives one family of gaits where only the stride differs. Neighbouring
        strides are similar gaits, which is what makes interpolating between them meaningful.
     2. Each gait (data/ga_gaits/<run>.csv: 300 frames = one cycle x 24 angles; 4.8 s per cycle, from
