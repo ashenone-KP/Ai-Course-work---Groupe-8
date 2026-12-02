@@ -3,8 +3,6 @@
 Each leg has a hip, thigh and knee motor (angles in radians). The hip turns about a
 tilted axis and the thigh and knee turn about the coxa's own x axis. Positions are in
 metres with x forward, y to the left and z up.
-
-Run  python -m part2_nn.kinematics  to check it against the proto file.
 """
 import numpy as np
 
