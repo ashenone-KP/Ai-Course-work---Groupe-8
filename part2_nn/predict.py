@@ -1,8 +1,4 @@
 """Uses the trained network to make a gait for any walking speed.
-
-Run  python -m part2_nn.predict 0.30
-This saves outputs/nn_speed_0.300/best_gait.csv, which the Webots gait_player can play.
-With no speed given it makes the gait for the test speed.
 """
 import sys
 
