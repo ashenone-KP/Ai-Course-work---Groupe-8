@@ -3,9 +3,6 @@
 Both networks start from the same weights and get the same batches, so if our backprop
 and optimiser are right they should end up almost exactly the same. It uses the settings
 of the final model from experiments.json.
-
-Run  python -m part2_nn.compare_pytorch   (needs torch installed)
-Writes outputs/nn_speed/pytorch_comparison.txt and pytorch_comparison.png.
 """
 import json
 import os
