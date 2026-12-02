@@ -2,10 +2,6 @@
 
 These speeds are the speed input the network is trained with, so the labels come
 from the physics and not just from the stride length we asked the GA for.
-
-Run  python -m part2_nn.measure_speeds          (needs Webots, takes a few minutes)
-     python -m part2_nn.measure_speeds --check  (only tests the CSV check, no Webots)
-It writes data/ga_gaits/speeds.json and data/ga_gaits/physics_check.txt.
 """
 import glob
 import json
