@@ -4,9 +4,6 @@ Every setting we try (learning rate, optimiser, activation, network size, batch 
 is scored with leave-one-speed-out validation on the 3 validation gaits. The smallest network
 within 2% of the best score is then trained again on all the training gaits and saved.
 The test gait is only used to report the error at the end, never to choose anything.
-
-Run  python -m part2_nn.train_speed           (about 20 minutes, replaces the saved model)
-     python -m part2_nn.train_speed --quick   (short run to check it all works, saves *_quick files)
 """
 import os
 
@@ -29,7 +26,7 @@ from part2_nn.speed_data import FOLDS, HELD_OUT, ROOT, RUNS, blend, build, load_
 # the starting settings, every experiment below changes one thing from these
 BASE = {"sizes": [64, 64], "hidden": "tanh", "opt": "adam", "lr": 1e-3, "batch": 64,
         "l2": 0.0, "epochs": 3000, "patience": 300, "seed": 0}
-# What we found (see outputs/nn_speed/summary.txt):
+# Our findings (see outputs/nn_speed/summary.txt):
 # - Adam worked for every learning rate from 0.0003 to 0.01. SGD with momentum needed a much
 #   bigger learning rate and was still improving when it reached 3000 epochs.
 # - tanh was a lot better than relu, probably because the joint angles are smooth curves.
