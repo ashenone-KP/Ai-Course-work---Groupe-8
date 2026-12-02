@@ -1,12 +1,20 @@
-"""Compare network settings on whole-gait validation folds and save the final fit.
+"""Trains the speed network and picks its settings.
 
-The smallest model within 2% of the best validation score is refit before
-scoring the held-out gait. Use --quick for a short pipeline check.
+Every setting we try (learning rate, optimiser, activation, network size, batch size and L2)
+is scored with leave-one-speed-out validation on the 3 validation gaits. The smallest network
+within 2% of the best score is then trained again on all the training gaits and saved.
+The test gait is only used to report the error at the end, never to choose anything.
+
+Run  python -m part2_nn.train_speed           (about 20 minutes, replaces the saved model)
+     python -m part2_nn.train_speed --quick   (short run to check it all works, saves *_quick files)
 """
 import os
 
+# we train lots of networks at the same time in separate processes, so each process should
+# only use one thread for numpy, otherwise they all fight over the CPU and it gets much slower.
+# This has to be set before numpy is imported.
 for _v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
-    os.environ.setdefault(_v, "1")          # many worker processes: one maths-library thread each, or they fight
+    os.environ.setdefault(_v, "1")
 
 import argparse
 import json
@@ -16,10 +24,19 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 
 from part2_nn import nn
-from part2_nn.speed_data import DATASET_ID, FOLDS, HELD_OUT, ROOT, RUNS, blend, build, load_frames, scale, unscale
+from part2_nn.speed_data import FOLDS, HELD_OUT, ROOT, RUNS, blend, build, load_frames, scale, unscale
 
+# the starting settings, every experiment below changes one thing from these
 BASE = {"sizes": [64, 64], "hidden": "tanh", "opt": "adam", "lr": 1e-3, "batch": 64,
         "l2": 0.0, "epochs": 3000, "patience": 300, "seed": 0}
+# What we found (see outputs/nn_speed/summary.txt):
+# - Adam worked for every learning rate from 0.0003 to 0.01. SGD with momentum needed a much
+#   bigger learning rate and was still improving when it reached 3000 epochs.
+# - tanh was a lot better than relu, probably because the joint angles are smooth curves.
+# - All the network sizes were close, so the tie rule below picks the small 16x16 network.
+# - Every L2 value made it worse. The training error is tiny (MSE around 1e-5) so even
+#   l2 = 1e-4 gives a penalty much bigger than the error and pulls the weights too far.
+#   Early stopping on the validation gait already stops the network from overfitting.
 EXPERIMENTS = {
     "learning rate (Adam)": [{"lr": x} for x in (3e-4, 1e-3, 3e-3, 1e-2, 3e-2)],
     "learning rate (SGD + momentum 0.9)": [{"opt": "sgd", "lr": x} for x in (3e-3, 1e-2, 3e-2, 1e-1, 3e-1)],
@@ -28,6 +45,7 @@ EXPERIMENTS = {
     "batch size": [{"batch": b} for b in (16, 64, 256)],
     "weight decay (L2)": [{"l2": x} for x in (0.0, 1e-4, 1e-3, 1e-2)],
 }
+# how each run is named in the tables and plots
 LABEL = {"learning rate (Adam)": lambda c: f"lr {c['lr']:g}",
          "learning rate (SGD + momentum 0.9)": lambda c: f"lr {c['lr']:g}",
          "hidden activation": lambda c: c["hidden"],
@@ -37,46 +55,49 @@ LABEL = {"learning rate (Adam)": lambda c: f"lr {c['lr']:g}",
 
 OUT = os.path.join(ROOT, "outputs", "nn_speed")
 MODEL_PATH = os.path.join(ROOT, "part2_nn", "models", "speed_model.npz")
-TIE = 0.02          # leave-one-speed-out errors within 2% of the best count as tied (one seed, 3 folds)
+# scores within 2% of the best one count as a tie. With one seed and 3 folds a smaller
+# difference is probably just noise, and then we would rather have the smaller network
+TIE = 0.02
 
 
 def n_weights(cfg):
-    """Number of weights and biases of a 3 -> hidden -> 24 network."""
+    """Number of weights and biases in the network."""
     sizes = [3, *cfg["sizes"], 24]
     return sum(a * b + b for a, b in zip(sizes[:-1], sizes[1:]))
 
 
 def make_model(cfg):
-    """A fresh 3 -> hidden -> 24 network (tanh output: angles scaled to the motor limits) and its optimiser."""
+    """A new network and optimiser for these settings. The output layer is tanh because
+    the targets are scaled to fit inside -1..1."""
     model = nn.MLP([3, *cfg["sizes"], 24], cfg["hidden"], "tanh", seed=cfg["seed"])
     opt = nn.Adam(cfg["lr"]) if cfg["opt"] == "adam" else nn.SGD(cfg["lr"], momentum=0.9)
     return model, opt
 
 
 def rmse_deg(pred_scaled, target_scaled):
-    """Root-mean-square joint-angle error in degrees, after undoing the scaling (the score reported throughout)."""
+    """Root mean square joint angle error in degrees, after undoing the scaling. This is the score we use everywhere."""
     return float(np.degrees(np.sqrt(np.mean((unscale(pred_scaled) - unscale(target_scaled)) ** 2))))
 
 
 def mae_deg(pred_scaled, target_scaled):
-    """Mean absolute joint-angle error in degrees (less sensitive to a few large errors than the RMSE)."""
+    """Mean absolute joint angle error in degrees (a few big errors affect it less than the RMSE)."""
     return float(np.degrees(np.mean(np.abs(unscale(pred_scaled) - unscale(target_scaled)))))
 
 
 def fit(cfg, data, epochs=None, early_stop=True):
-    """Train one network on data["X_train"] with early stopping on data["X_val"] -> (model, history, seconds)."""
+    """Train one network on data["X_train"] with early stopping on data["X_val"]. Returns (model, history, seconds)."""
     model, opt = make_model(cfg)
     t0 = time.perf_counter()
     hist = nn.train(model, data["X_train"], data["Y_train"], data["X_val"], data["Y_val"], opt,
                     epochs=epochs or cfg["epochs"], batch_size=cfg["batch"],
                     patience=cfg["patience"] if early_stop else 10 ** 9, seed=cfg["seed"], l2=cfg["l2"],
-                    restore_best=early_stop)      # no early stopping: keep the last epoch's weights
+                    restore_best=early_stop)      # without early stopping we keep the last epoch's weights
     return model, hist, time.perf_counter() - t0
 
 
 def run_config(cfg):
-    """Leave-one-speed-out: one fit per fold. Returns the fold scores and histories, plus the
-    held-out test error of the fold models (reported only, never used to choose)."""
+    """Leave-one-speed-out for one set of settings: one network for each validation gait.
+    The fold models' error on the test gait is saved too, but only to report it, never to choose."""
     folds = []
     for val_run in FOLDS:
         data = build(val_run=val_run)
@@ -92,24 +113,24 @@ def run_config(cfg):
 
 
 def baseline():
-    """No-learning baseline for the test speed: blend the two neighbouring gaits linearly by speed."""
+    """Error of the no-learning baseline (blend of the two neighbouring gaits) on the test gait."""
     guess, target = scale(blend(HELD_OUT)), scale(load_frames(HELD_OUT))
     return rmse_deg(guess, target), mae_deg(guess, target)
 
 
 def main(argv=None):
-    """Run the experiments, refit the selected model and write the results."""
+    """Run all the experiments, train the chosen settings again on everything and save the results."""
     p = argparse.ArgumentParser()
     p.add_argument("--quick", action="store_true", help="300 epochs per run")
     args = p.parse_args(argv)
     base = dict(BASE, **({"epochs": 300, "patience": 100} if args.quick else {}))
     out, model_path = OUT, MODEL_PATH
-    if args.quick:                               # Write quick-run outputs separately.
+    if args.quick:                               # a quick test run should never overwrite the real model
         out, model_path = OUT + "_quick", MODEL_PATH.replace(".npz", "_quick.npz")
     os.makedirs(out, exist_ok=True)
 
     jobs = [(name, dict(base, **change)) for name, changes in EXPERIMENTS.items() for change in changes]
-    # the base configuration appears in several experiments: train each distinct configuration once
+    # the base settings appear in several experiments, so we only train each different config once
     distinct = list({json.dumps(cfg, sort_keys=True): cfg for _, cfg in jobs}.values())
     print(f"training {len(distinct)} configurations x {len(FOLDS)} folds in parallel...", flush=True)
     with ProcessPoolExecutor() as pool:
@@ -130,8 +151,10 @@ def main(argv=None):
                          f"  best epoch ~{r['best_epoch']:5d}  {r['seconds']:6.1f} s")
     print("\n".join(lines), flush=True)
 
-    # Pick the smallest model within tolerance, then fit it on all non-test gaits.
-    # Add one because the recorded best epoch uses a zero-based index.
+    # Choosing the final model: every config within TIE of the lowest leave-one-speed-out error
+    # counts, and we keep the one with the fewest weights. It is then trained again on every
+    # frame of all the non-test gaits, for the average best epoch of its folds (+1 because
+    # best_epoch counts from 0)
     best = min(r["cv_rmse_deg"] for r in results)
     tied = [r for r in results if r["cv_rmse_deg"] <= best * (1 + TIE)]
     sel = min(tied, key=lambda r: (n_weights(r["config"]), r["cv_rmse_deg"]))
@@ -141,7 +164,7 @@ def main(argv=None):
     print(lines[-1], flush=True)
     final = sel["config"]
     epochs = sel["best_epoch"] + 1
-    data = build(val_frac=0)
+    data = build()
     model, hist, secs = fit(final, data, epochs=epochs, early_stop=False)
     test_rmse, test_mae = rmse_deg(model.forward(data["X_test"]), data["Y_test"]), mae_deg(model.forward(data["X_test"]), data["Y_test"])
     lines.append(f"\nfinal {final}\n  LOSO {sel['cv_rmse_deg']:.2f} deg; trained {epochs} epochs on all {len(data['X_train'])} "
@@ -149,10 +172,11 @@ def main(argv=None):
     print(lines[-1], flush=True)
     os.makedirs(os.path.dirname(model_path), exist_ok=True)
     train_speeds = [RUNS[r] for r in data["train_runs"]]
-    # Save the dataset ID so the benchmark can check the model against the active measurements.
+    # the speed normalisation and the range of training speeds are saved with the weights,
+    # predict.py needs them to build the inputs and to warn when a speed is outside the range
     nn.save(model, model_path, speed_mean=data["speed_mean"], speed_std=data["speed_std"],
             train_runs=np.array(data["train_runs"]), held_out=HELD_OUT,
-            speed_min=min(train_speeds), speed_max=max(train_speeds), dataset=DATASET_ID)
+            speed_min=min(train_speeds), speed_max=max(train_speeds))
 
     with open(os.path.join(out, "experiments.json"), "w") as f:
         json.dump({"base": base, "folds": FOLDS, "experiments": by_exp, "baseline_rmse_deg": b_rmse,

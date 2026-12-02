@@ -1,123 +1,132 @@
-"""Genetic search for a pose containing three angles per leg."""
+"""Part 1: the genetic algorithm.
+
+A chromosome is one pose of the spider: 24 joint angles in radians, 3 per leg
+(coxa, femur, tibia) in the leg order below. The GA is run once for every frame
+of the walk to find the angles that put the 8 feet on their target positions.
+"""
 
 import numpy as np
 
 
-# Each leg occupies three consecutive angles in the coursework and CSV order.
+# order of the legs in the chromosome (3 genes per leg), same as the lecturer's model
 LEG_ORDER = ("L1", "L2", "L3", "L4", "R4", "R3", "R2", "R1")
-# A fixed seed gives repeatable searches with the same inputs and NumPy setup.
+# fixed seed so we get exactly the same gait every time we run it
 SEED = 33174
 
-# Use a larger search from standing. Subsequent frames start near the last pose.
+# GA settings for every frame after the first one. The previous frame's pose is already
+# close to the answer, so a smaller population and fewer generations are enough.
 FOLLOW_SETTINGS = {
     "population": 89,
     "generations": 95,
-    # The lecture gives 60-70% as a typical crossover range. Here each pair has a 65% chance.
+    # chance that a pair of parents is crossed over (the lecture says 60-70% is typical)
     "crossover_rate": 0.65,
-    # Each angle has an independent 8% chance of mutation, or 1.92 mutation attempts
-    # per 24-angle child on average. This is the baseline used in the operator trials.
+    # chance that each gene is mutated, so about 2 of the 24 genes per child (24 x 0.08)
     "mutation_rate": 0.08,
-    # Maximum mutation is 0.6% of that joint's allowed range for these follow-up poses.
-    # The chance of a mutation and the size of a mutation are separate settings.
+    # biggest mutation as a fraction of the joint's range (0.6%). Small, because the
+    # pose only has to move a little from the last frame
     "mutation_size": 0.006,
-    # The nearby starting candidates can move up to 0.8% of each joint's range.
+    # how far the starting population is spread around the previous pose (0.8% of the range)
     "start_spread": 0.008,
 }
+# The first frame starts from the standing pose, which is far from the answer, so it gets a
+# bigger population, more generations, bigger mutations and a wider starting spread.
 FIRST_SETTINGS = dict(
     FOLLOW_SETTINGS, population=121, generations=260, mutation_size=0.024, start_spread=0.075
 )
 
 
 def pose_fitness(poses, target, previous_pose, foot_positions, floor, continuity_weight):
-    """Reward target tracking, floor clearance and small changes from the last pose."""
-    # Compare each candidate's eight XYZ foot positions with the same target.
-    feet = foot_positions(poses)
+    """Fitness of every pose in the population (higher is better, 1 would be perfect)."""
+    feet = foot_positions(poses)                     # shape (candidates, 8 feet, xyz)
     foot_error = feet - target
-    # Sum squared X, Y and Z differences per foot, then average over the eight feet.
+    # main part: squared distance from each foot to its target, averaged over the 8 feet
     tracking_error = np.mean(np.sum(foot_error ** 2, axis=2), axis=1)
-    # A foot above the floor has zero penetration. Squaring gives larger misses
-    # more influence as they get deeper.
+    # penalty for feet going through the floor (0 if the foot is above it). Squared so a
+    # foot that is deeper in the floor counts a lot more
     below_floor = np.maximum(floor - feet[:, :, 2], 0)
     floor_error = np.mean(below_floor ** 2, axis=1)
-    # Similar foot positions can come from different angles. This term favours
-    # the solution that keeps the joints close to the previous pose.
+    # small penalty for moving the joints away from the last frame's pose. Different angles
+    # can give almost the same foot position, and this makes the GA pick the one closest to
+    # the last pose so the walk is smooth and doesn't jump between solutions
     joint_change = np.mean((poses - previous_pose) ** 2, axis=1)
-    # Foot tracking is the main objective. The factor of five gives below-floor
-    # error extra weight. The smaller continuity weight encourages smooth motion.
-    # These weights are design settings for this gait.
+    # weights: tracking the feet matters most, a foot in the floor gets x5 because that is worse
+    # than a small tracking error, and the continuity weight is small (0.003) so it mostly just
+    # decides between poses that track the feet equally well
     total_error = tracking_error + 5 * floor_error + continuity_weight * joint_change
-    # Convert the cost to fitness. Zero cost scores 1.
+    # turn the error (smaller is better) into a fitness (bigger is better), 0 error gives 1
     return 1 / (1 + total_error)
 
 
 def next_population(population, fitness, best, limits, settings, rng):
-    """Select parents, cross each pair, mutate the children and preserve one elite."""
+    """Make the next generation with tournament selection, crossover, mutation and elitism."""
     lower, upper = limits
     count, joint_count = population.shape
-    # Make complete parent pairs. One slot in the next generation belongs to the elite.
-    # An even population produces one extra child, which is trimmed below.
+    # parents come in pairs, so use an even number (one place is kept for the elite)
     parent_count = 2 * (count // 2)
     first_choices = rng.integers(count, size=parent_count)
     second_choices = rng.integers(count - 1, size=parent_count)
     children = np.empty((parent_count, joint_count))
 
-    # Select each parent through a two-candidate tournament. Winners can repeat.
+    # Tournament selection with 2 candidates: pick two at random and the fitter one becomes a
+    # parent. We kept the tournament small so weaker poses still win sometimes, which keeps
+    # more variety in the population instead of everything copying the best pose straight away.
     for child, (first, second) in enumerate(zip(first_choices, second_choices)):
-        # The second draw has one fewer possible value. Skip the first index to
-        # make sure the contestants are two different candidates.
+        # second was drawn from count - 1 values, skipping `first` makes sure they are different
         if second >= first:
             second += 1
         winner = first if fitness[first] >= fitness[second] else second
         children[child] = population[winner]
 
-    # Single-point crossover. Choose one cut for a pair and exchange both tails.
+    # Single point crossover. The cut is always between two legs (3, 6, ..., 21) so a child
+    # gets all 3 angles of a leg from the same parent. The 3 angles of a leg work together to
+    # place its foot, so cutting in the middle of a leg would mostly make bad poses.
     pair_count = parent_count // 2
     cuts = 3 * rng.integers(1, joint_count // 3, size=pair_count)
     crossing = rng.random(pair_count) < settings["crossover_rate"]
     for pair, cut in enumerate(cuts):
         if crossing[pair]:
-            # Cut between legs so the three angles for a foot stay together.
             first = 2 * pair
             second = first + 1
-            # Save the first tail before assigning over it.
+            # swap the tails of the two children after the cut
             first_tail = children[first, cut:].copy()
             children[first, cut:] = children[second, cut:]
             children[second, cut:] = first_tail
 
-    # Leave one population slot for elitism, then select angles to mutate.
-    children = children[:count - 1]
+    # Mutation: each gene has a small chance to move up or down by a random amount, up to
+    # mutation_size of that joint's range. This brings in angle values that no parent had,
+    # which crossover can't do on its own.
+    children = children[:count - 1]                    # leave one place for the elite
     mutate = rng.random(children.shape) < settings["mutation_rate"]
     changes = rng.uniform(-1, 1, children.shape) * settings["mutation_size"] * (upper - lower)
-    # Scale each random nudge by the joint's travel range.
     for child, joint in np.argwhere(mutate):
         children[child, joint] += changes[child, joint]
-    children = np.clip(children, lower, upper)
-    # Copy the best parent unchanged so its fitness is preserved in the next generation.
+    children = np.clip(children, lower, upper)          # stay inside the joint limits
+    # elitism: the best pose is copied over unchanged so the best fitness can never go down
     return np.vstack((population[best], children))
 
 
 def search_pose(target, previous_pose, foot_positions, limits, floor, settings, seed,
                 *, existing_pose=None, continuity_weight=0.003):
-    # One search solves one target pose. The first argument describes where the
-    # feet should go. Each chromosome is a guess at the angles that put them there.
+    """Run the GA for one frame. Returns the best pose and the fitness history (best and mean)."""
     lower, upper = limits
     rng = np.random.default_rng(seed)
     count = settings["population"]
     population = rng.uniform(lower, upper, size=(count, len(lower)))
 
-    # Keep about 80% of candidates near the last pose, because the targets move a
-    # small amount each frame. The remaining candidates sample the full joint ranges.
+    # The feet only move a little between frames, so 80% of the starting population is put
+    # close to the last pose (and the last pose itself is included). The other 20% stay random
+    # over the whole range so there is still some variety.
     nearby = int(0.8 * count)
     offsets = rng.uniform(-1, 1, size=(nearby, len(lower)))
     population[:nearby] = previous_pose + offsets * settings["start_spread"] * (upper - lower)
     population[0] = previous_pose
-    # The optional candidate preserves the current answer when refining a loop endpoint.
+    # refine_cycle_join passes the current answer in, so the search can't end up worse than it
     if existing_pose is not None:
         population[1] = existing_pose
     population = np.clip(population, lower, upper)
 
-    # Generation 0 is the starting population. Record the best and mean fitness
-    # after each generation so convergence can be plotted after the run.
+    # Stopping rule: a fixed number of generations. We save the best and mean fitness of every
+    # generation (generation 0 is the starting population) to plot the convergence.
     history = []
     generations = settings["generations"]
     for generation in range(generations + 1):
@@ -132,9 +141,11 @@ def search_pose(target, previous_pose, foot_positions, limits, floor, settings, 
 
 
 def refine_cycle_join(angles, targets, foot_positions, limits, floor, settings, seed):
-    """Tune the end poses while keeping track of both neighbouring frames."""
-    # Frame 299 leads into frame 0 during replay. Refine those two poses twice
-    # because changing one changes the neighbour seen by the other.
+    """Smooth the join between the last frame and the first one, because the walk loops."""
+    # Frame 299 goes straight back to frame 0 when the gait repeats, but frame 0 was solved
+    # before frame 299 existed. So we run a few small extra searches on these two frames,
+    # using the average of their two neighbours and a higher continuity weight. It is done
+    # twice because changing one end changes the neighbour of the other end.
     local = dict(settings, generations=110, start_spread=0.005,
                  mutation_size=0.65 * settings["mutation_size"])
     last = len(angles) - 1
@@ -142,8 +153,6 @@ def refine_cycle_join(angles, targets, foot_positions, limits, floor, settings, 
         before = angles[frame - 1]
         after = angles[0 if frame == last else frame + 1]
         other_end = before if frame == 0 else after
-        # Use the mean of both neighbour poses as the reference. Raise the
-        # continuity weight during this small search to favour a smoother join.
         anchor = (before + after) / 2
         current = angles[frame]
         candidate, _ = search_pose(
@@ -153,7 +162,9 @@ def refine_cycle_join(angles, targets, foot_positions, limits, floor, settings, 
         old_score, new_score = pose_fitness(
             np.array([current, candidate]), targets[frame], anchor, foot_positions, floor, 0.06
         )
-        # Keep the pose only if fitness holds, the neighbour jump falls, and the seam stays within its old size.
+        # biggest joint jumps (radians) to the neighbours, before and after. We only keep the new
+        # pose if it is at least as fit, the biggest jump gets smaller and the jump across the
+        # loop doesn't get bigger
         old_seam = np.max(np.abs(current - other_end))
         new_seam = np.max(np.abs(candidate - other_end))
         old_jump = max(np.max(np.abs(current - before)), np.max(np.abs(current - after)))
@@ -163,22 +174,24 @@ def refine_cycle_join(angles, targets, foot_positions, limits, floor, settings, 
 
 
 def evolve_cycle(targets, neutral, foot_positions, limits, follow, first, seed):
-    # Use the height of a foot in the neutral pose as the model's floor reference.
+    """Run the GA for all 300 frames.
+    Returns the angles (300, 24), the fitness history of the first search and the loop jump before refining."""
+    # the floor is the height of the feet in the neutral standing pose
     floor = foot_positions(np.array([neutral]))[0, 0, 2]
-    # Seed the first frame with a solution for its preceding frame in the loop.
+    # the first (big) search starts from standing and solves the frame before frame 0
+    # (the last frame, because the walk loops), so frame 0 has a good pose to follow on from
     previous_pose, history = search_pose(
         targets[-1], neutral, foot_positions, limits, floor, first, seed
     )
-    # A winning chromosome becomes the reference for the next frame. Each frame
-    # gets a different, repeatable seed because it solves a slightly different pose.
+    # every frame starts from the winner of the frame before. Each frame has its own seed so
+    # the run can be repeated exactly
     poses = []
     for frame, target in enumerate(targets):
         previous_pose, _ = search_pose(
             target, previous_pose, foot_positions, limits, floor, follow, seed + frame + 1
         )
         poses.append(previous_pose)
-    # Stack all 300 winning chromosomes to make the joint-angle table for the walk.
-    angles = np.asarray(poses)
+    angles = np.asarray(poses)               # the 300 winning chromosomes, one per frame
     seam_before = np.degrees(np.max(np.abs(angles[-1] - angles[0])))
     refine_cycle_join(angles, targets, foot_positions, limits, floor, follow, seed)
     return angles, history, float(seam_before)
