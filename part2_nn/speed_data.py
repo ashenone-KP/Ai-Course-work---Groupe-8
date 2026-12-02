@@ -3,8 +3,6 @@
 Every frame of a gait is one training sample:
   input  = sin and cos of the phase in the cycle, and the walking speed (normalised)
   output = the 24 joint angles, scaled with each motor's limits so they fit tanh
-
-Run  python -m part2_nn.speed_data  to check the data is built correctly.
 """
 import json
 import os
