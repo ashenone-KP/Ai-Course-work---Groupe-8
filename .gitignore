@@ -1,4 +1,4 @@
-# Course materials: never publish (this repo is public)
+# Keep locally downloaded course materials out of Git.
 Info/
 *.pdf
 
@@ -6,8 +6,7 @@ Info/
 __pycache__/
 *.pyc
 
-# Run outputs and Webots view state. Kept in git as evidence: the network's results and figures
-# (outputs/nn_speed/) and the gait spider.wbt plays (outputs/nn_speed_0.290/); the rest are old experiments.
+# Track the NN results and the default playback gait. Ignore other run outputs and view state.
 outputs/*
 !outputs/nn_speed/
 !outputs/nn_speed_0.290/
@@ -16,6 +15,5 @@ outputs/*
 .*.jpg
 *.mp4
 
-# The GA's run outputs (results/ and the playback gait) are kept in git as evidence; only the
-# playback controller's own physics test report is not.
+# Ignore the GA viewer's local physics test report.
 ga-part1-python/Webots GA/controllers/ga_playback/physics_test.json

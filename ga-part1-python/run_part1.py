@@ -14,17 +14,15 @@ from ga import FIRST_SETTINGS, FOLLOW_SETTINGS, LEG_ORDER, SEED, evolve_cycle, p
 from webots_mapping import FRAME_SECONDS, MOTORS, export_webots_gait
 
 
-# Generate the results next to the script, regardless of the terminal's current folder.
+# Resolve result paths relative to this script.
 RESULTS = Path(__file__).resolve().parent / "results"
-# Use 300 equally spaced samples from phase 0 up to, but excluding, phase 1.
-# Phase 1 would repeat the starting point of the same walking cycle.
+# Sample 300 frames. Phase 1 would repeat the first pose.
 PHASE = np.arange(300) / 300
 # The reference gait uses 0.44. Above 0.60 the measured walking speed stops rising.
 STRIDES = tuple(round(stride, 2) for stride in np.arange(0.24, 0.601, 0.04))
 
-# The lecturer's model places the eight leg bases around an ellipse. BASE_YAW is
-# the outward direction of each leg at zero coxa angle, in the order in ga.LEG_ORDER.
-# Joint angles and trigonometry use radians, while XYZ distances use model units.
+# The lecturer's model uses elliptical leg anchors. BASE_YAW gives the neutral
+# coxa directions in ga.LEG_ORDER. Angles use radians and distances use model units.
 BASE_YAW = np.deg2rad([45, 75, 105, 135, -135, -105, -75, -45])
 COXA_PITCH = math.radians(30)
 LENGTHS = (1.2, 0.7, 1.0)
@@ -70,10 +68,7 @@ def leg_joints(leg, angles):
 
 
 def walking_targets(neutral_feet, stride=0.44):
-    # Stride and lift are in model units. A duty fraction of 0.60 keeps a leg in
-    # stance for 60% of the cycle. The two groups briefly overlap on the floor
-    # because each group is in stance for more than half a cycle.
-    # The stride sets the walking speed. The sweep repeats this plan at several strides.
+    # Both leg groups are in stance for 60% of the cycle, giving brief support overlap.
     height, duty = 0.20, 0.60
     # Store the desired XYZ for each foot and mark whether it is supporting the body.
     targets = np.zeros((len(PHASE), 8, 3))
@@ -89,9 +84,7 @@ def walking_targets(neutral_feet, stride=0.44):
                 z = 0
                 stance[frame, leg] = True
             else:
-                # Scale the swing portion to 0 through 1. The cosine moves the
-                # foot from the back of the step to the front. The squared sine
-                # lifts it to a peak midway through and brings it back to floor height.
+                # Cosine moves the foot forward. Squared sine lifts and lowers it.
                 swing = (leg_phase - duty) / (1 - duty)
                 x = -0.5 * stride * math.cos(math.pi * swing)
                 z = height * math.sin(math.pi * swing) ** 2
@@ -101,9 +94,7 @@ def walking_targets(neutral_feet, stride=0.44):
 
 
 def compare_operators(targets, floor):
-    # Run the workshop comparison for the full GA, with mutation disabled, and
-    # with crossover disabled. Match the seed, starting pose and evaluation budget
-    # within each group. Only the operator setting changes in the comparison.
+    # Match the seed, starting pose and evaluation budget when disabling an operator.
     variants = (FIRST_SETTINGS, dict(FIRST_SETTINGS, mutation_rate=0),
                 dict(FIRST_SETTINGS, crossover_rate=0))
     # The initial population is evaluated as well as each subsequent generation.
@@ -217,9 +208,7 @@ def save_plots(history, comparison, angles, stance):
 
 
 def save_frame_plot(angles, feet, targets, stance, floor):
-    # The fitness plot above covers one search. This one covers the whole gait: for every
-    # frame, the fitness of the pose the GA kept (scored against the previous frame's pose,
-    # as in the search) and how far its feet are from their targets.
+    # Score each final pose against its actual predecessor and plot its foot error.
     fitness = np.array([pose_fitness(angles[[frame]], targets[frame], angles[frame - 1],
                                      foot_positions, floor, 0.003)[0] for frame in range(len(angles))])
     foot_error = np.linalg.norm(feet - targets, axis=2)
@@ -240,8 +229,7 @@ def save_frame_plot(angles, feet, targets, stance, floor):
 
 
 def main():
-    # Pipeline: plan foot targets, evolve the joint angles, check the gait,
-    # compare GA operators, convert the gait for Webots, then save the evidence.
+    # Plan, evolve and check the reference gait before exporting it.
     RESULTS.mkdir(exist_ok=True)
     neutral_feet = foot_positions(np.array([NEUTRAL]))[0]
     targets, stance = walking_targets(neutral_feet)

@@ -1,4 +1,4 @@
-# Tested with numpy 2.5.4 and matplotlib 3.11.2. The GA's fixed seeds give the same gaits only with
-# the same NumPy random streams, so another NumPy version may give slightly different gaits.
+# Reference versions are NumPy 2.5.4 and Matplotlib 3.11.2.
+# A different NumPy random stream can change seeded gait results.
 numpy
 matplotlib

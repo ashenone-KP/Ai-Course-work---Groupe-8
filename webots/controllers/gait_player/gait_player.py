@@ -1,12 +1,7 @@
-"""Play a gait on the Webots spider: outputs/<run>/best_gait.csv (a network gait from part2_nn, or a GA gait
-copied there: a header row of motor names, then 300 rows of motor angles), or any such .csv by path.
+"""Play a joint-angle CSV on the Webots spider.
 
-controllerArgs (optional):  [ "<run name or csv path>", "<seconds per cycle>", "start=pose", "quit=<n>" ]
-    defaults: run0, 2 s, never quit (the GA's stride gaits and the network's: "4.8" "start=pose")
-    start=pose begin in the gait's first pose at the body height it implies (the GA's stride gaits and the
-               network gaits made from them; needs supervisor TRUE)
-    quit=<n>   stop the simulation after n cycles (needs supervisor TRUE; for headless tests)
-Prints the distance walked, sideways offset and heading change after every cycle.
+The controller takes a run name or CSV path and a cycle duration.
+Use start=pose to begin in the first pose or quit=N to stop after N cycles.
 """
 import csv
 import math
@@ -59,8 +54,7 @@ def main():
             m.setPosition(a)
 
     if start_pose:
-        # the GA's stride gaits plan their foot lift for the body height of their first pose: place the robot in
-        # that pose at that height (lowest foot 0.014 m above the floor) instead of letting it settle from a crouch
+        # Place the robot in frame zero with the lowest foot 14 mm above the floor.
         sys.path.insert(0, os.path.join(HERE, "..", "..", ".."))
         import numpy as np
         from part2_nn.kinematics import forward_kinematics

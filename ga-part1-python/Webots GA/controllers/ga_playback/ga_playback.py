@@ -38,8 +38,7 @@ def command(motors, q):
 
 def run(robot, args):
     frames, metadata = read_cycle()
-    # Webots steps in milliseconds. At 8 ms per simulation step and 16 ms per
-    # gait frame, hold each motor target for exactly two simulation steps.
+    # With 8 ms physics steps and 16 ms gait frames, hold each target for two steps.
     tick = int(robot.getBasicTimeStep())
     ticks_per_frame = round(1000*metadata["sample_seconds"]/tick)
     if ticks_per_frame < 1 or abs(ticks_per_frame*tick - 1000*metadata["sample_seconds"]) > 1e-8:
@@ -57,9 +56,7 @@ def run(robot, args):
         motor.setVelocity(min(1.9, motor.getMaxVelocity()))
         sensor.enable(tick)
 
-    # Set the first joint positions and body height once, using the labels
-    # added to the robot model. After that, the motors and simulated ground
-    # contact drive the motion.
+    # Set the starting pose using the joint labels in the PROTO. The motors drive the rest.
     body = robot.getSelf()
     xyz = body.getField("translation")
     start = xyz.getSFVec3f()
@@ -88,15 +85,14 @@ def run(robot, args):
         max_tilt = 0.0
         squared_error = 0.0
         for q in frames:
-            # Advance physics while holding this frame, then sample the robot.
+        # Hold the frame through its physics steps before sampling.
             command(motors, q)
             for _ in range(ticks_per_frame):
                 if robot.step(tick) == -1:
                     return None
             p = body.getPosition()
             min_z = min(min_z, p[2])
-            # The bottom-right rotation matrix entry is the alignment of the
-            # robot's up axis with world up. Convert that alignment to degrees.
+            # The last rotation-matrix entry gives body-up alignment with world up.
             max_tilt = max(max_tilt, math.degrees(math.acos(
                 max(-1.0, min(1.0, body.getOrientation()[8])))))
             # Add the squared gap between measured and commanded motor angles.

@@ -3,15 +3,12 @@
 import numpy as np
 
 
-# Read each chromosome in blocks of three angles, one block for each leg.
-# This order follows the coursework model and is also used for the CSV headers.
+# Each leg occupies three consecutive angles in the coursework and CSV order.
 LEG_ORDER = ("L1", "L2", "L3", "L4", "R4", "R3", "R2", "R1")
 # A fixed seed gives repeatable searches with the same inputs and NumPy setup.
 SEED = 33174
 
-# Once there is a nearby pose, a shorter search can track the next small movement.
-# The first search uses more candidates, more generations and wider angle changes
-# because it starts from a standing pose.
+# Use a larger search from standing. Subsequent frames start near the last pose.
 FOLLOW_SETTINGS = {
     "population": 89,
     "generations": 95,
@@ -33,9 +30,7 @@ FIRST_SETTINGS = dict(
 
 def pose_fitness(poses, target, previous_pose, foot_positions, floor, continuity_weight):
     """Reward target tracking, floor clearance and small changes from the last pose."""
-    # poses has one row per candidate and 24 columns. The geometry function gives
-    # eight XYZ foot positions per candidate, so feet has shape (candidates, 8, 3).
-    # Each candidate is compared with the same eight target feet for this frame.
+    # Compare each candidate's eight XYZ foot positions with the same target.
     feet = foot_positions(poses)
     foot_error = feet - target
     # Sum squared X, Y and Z differences per foot, then average over the eight feet.
@@ -51,8 +46,7 @@ def pose_fitness(poses, target, previous_pose, foot_positions, floor, continuity
     # error extra weight. The smaller continuity weight encourages smooth motion.
     # These weights are design settings for this gait.
     total_error = tracking_error + 5 * floor_error + continuity_weight * joint_change
-    # Convert a cost we want to minimise into a score we want to maximise.
-    # Zero error scores 1. Increasing any error lowers the fitness.
+    # Convert the cost to fitness. Zero cost scores 1.
     return 1 / (1 + total_error)
 
 
@@ -67,8 +61,7 @@ def next_population(population, fitness, best, limits, settings, rng):
     second_choices = rng.integers(count - 1, size=parent_count)
     children = np.empty((parent_count, joint_count))
 
-    # Two-way tournament selection. Run a fresh contest for each parent slot,
-    # so a fit candidate can win more than once across the generation.
+    # Select each parent through a two-candidate tournament. Winners can repeat.
     for child, (first, second) in enumerate(zip(first_choices, second_choices)):
         # The second draw has one fewer possible value. Skip the first index to
         # make sure the contestants are two different candidates.
@@ -83,8 +76,7 @@ def next_population(population, fitness, best, limits, settings, rng):
     crossing = rng.random(pair_count) < settings["crossover_rate"]
     for pair, cut in enumerate(cuts):
         if crossing[pair]:
-            # Cut at positions 3, 6, ..., 21 so a child inherits all three angles
-            # of a leg from one parent. Those angles interact to position its foot.
+            # Cut between legs so the three angles for a foot stay together.
             first = 2 * pair
             second = first + 1
             # Save the first tail before assigning over it.
@@ -96,9 +88,7 @@ def next_population(population, fitness, best, limits, settings, rng):
     children = children[:count - 1]
     mutate = rng.random(children.shape) < settings["mutation_rate"]
     changes = rng.uniform(-1, 1, children.shape) * settings["mutation_size"] * (upper - lower)
-    # Each selected joint moves by a random amount, up or down. Scaling by its
-    # permitted range makes the size of the nudge relative to that joint's travel.
-    # Mutation can introduce angle values that neither parent already had.
+    # Scale each random nudge by the joint's travel range.
     for child, joint in np.argwhere(mutate):
         children[child, joint] += changes[child, joint]
     children = np.clip(children, lower, upper)
@@ -163,9 +153,7 @@ def refine_cycle_join(angles, targets, foot_positions, limits, floor, settings, 
         old_score, new_score = pose_fitness(
             np.array([current, candidate]), targets[frame], anchor, foot_positions, floor, 0.06
         )
-        # Compare the biggest joint changes, in radians, before and after the update.
-        # Keep the new pose if the fitness holds, the worst neighbouring jump
-        # gets smaller and the transition at the loop boundary also holds or improves.
+        # Keep the pose only if fitness holds, the neighbour jump falls, and the seam stays within its old size.
         old_seam = np.max(np.abs(current - other_end))
         new_seam = np.max(np.abs(candidate - other_end))
         old_jump = max(np.max(np.abs(current - before)), np.max(np.abs(current - after)))

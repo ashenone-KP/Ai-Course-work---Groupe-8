@@ -1,12 +1,7 @@
-"""Gait files and Webots: save a gait, walk gaits headless in Webots, read back what happened.
-(Used by measure_speeds, predict and benchmark.)
+"""Save gait CSVs and measure them in headless Webots runs.
 
-Everything Webots needs is in this repository: webots/worlds/spider.wbt (the course's world, its standing
-start state kept), webots/protos/SpiderOctopod.proto and the measuring controller
-webots/controllers/gait_measure. A gait is a folder holding best_gait.csv (a header of motor names, then
-300 rows of 24 motor angles). walk() writes a temporary copy of the world whose robot runs gait_measure on
-that folder, runs Webots headless, and parses the controller's line
-"measure <folder>: forward +x.xxx slide +x.xxx pitch +x.xxx fell +x ..." plus its path line (heading).
+Each run uses a temporary copy of the coursework world with the
+gait_measure controller and reads back its measurements.
 """
 import json
 import os
@@ -25,20 +20,14 @@ WORLDS = os.path.join(ROOT, "webots", "worlds")
 WEBOTS = os.environ.get("WEBOTS_EXE", os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Webots",
                                                    "msys64", "mingw64", "bin", "webots.exe"))
 CYCLES = 4                  # gait cycles per walk, the length every reference result uses
-# How the GA's gaits must be played (data/ga_gaits/cycle.json, written with the gaits); the network's gaits copy
-# the GA's, so they are played the same way:
-#   period_s  seconds per 300-frame cycle: a gait is only the same gait at the pace it was made for
-#   start     "pose": begin in the gait's first pose at the body height it implies (gaits whose foot lift was
-#             planned for that height); "stand": stand up, then move into the first pose
+# Use the measured GA cycle period and starting pose for both gait types.
 _CYCLE = os.path.join(ROOT, "data", "ga_gaits", "cycle.json")
 _GA = json.load(open(_CYCLE)) if os.path.exists(_CYCLE) else {}
 GA_PERIOD_S = _GA.get("period_s", 2.0)
 GA_START = _GA.get("start", "stand")
 PARALLEL = 6                # Webots instances at once
 TIMEOUT_S = 900             # one 4-cycle walk takes well under a minute; this only catches a hung Webots
-# Each Webots instance needs its own port for its controller. Left to choose, instances started at the same
-# time all fell back to the same port (1238) and a controller connected to the wrong one and crashed; so
-# every walk takes a free port from this pool (12 > PARALLEL) and returns it when done.
+# Give each concurrent Webots instance a separate controller port.
 _PORTS = queue.Queue()
 for _p in range(1240, 1252):
     _PORTS.put(_p)
@@ -84,7 +73,7 @@ def walk(run_dir, cycles=CYCLES, period=None, start=None):
     line = next((l for l in out.splitlines() if f"measure {run}:" in l), None)
     if line is None:
         raise RuntimeError(f"{run}: no measure line from Webots:\n{out[-2000:]}")
-    # values are printed as +1.234; nan/inf (physics blew up) are read too, then rejected below
+    # Parse non-finite measurements so they can be reported as failed walks.
     m = {k: float(v) for k, v in re.findall(r"(\w+) ([+-](?:[\d.]+|nan|inf))", line.split(":", 2)[-1])}
     if not np.isfinite(m.get("forward", np.nan)):
         raise RuntimeError(f"{run}: unusable measurement: {line}")

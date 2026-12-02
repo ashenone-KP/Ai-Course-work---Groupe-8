@@ -1,19 +1,10 @@
-"""A small fully connected neural network written from scratch in numpy (Part 2).
+"""Fully connected NumPy network with backpropagation and mini-batch training.
 
-No ML library is used: forward pass, backpropagation, loss, optimisers, mini-batch training with
-early stopping, saving/loading and a numerical gradient check are all here, so every step of
-learning can be explained and checked. PyTorch appears only in compare_pytorch.py.
-
-    model = MLP([3, 16, 16, 24], hidden="tanh", output="tanh")     # the speed network (train_speed.py picks the sizes)
-    hist = train(model, X, Y, Xval, Yval, Adam(1e-3), epochs=500, batch_size=512, patience=40)
-    save(model, "model.npz"); model, extra = load("model.npz")
-
-Shapes: X (n_samples, n_in), Y (n_samples, n_out). Self-check: python -m part2_nn.nn
+Run python -m part2_nn.nn for the gradient and training checks.
 """
 import numpy as np
 
-# Each activation is (f(x), f'(x) written in terms of the output y = f(x)); expressing the
-# derivative through the stored output saves keeping the pre-activations.
+# Compute activation derivatives from stored layer outputs.
 ACTIVATIONS = {
     "tanh": (np.tanh, lambda y: 1.0 - y ** 2),
     "relu": (lambda x: np.maximum(x, 0.0), lambda y: (y > 0).astype(float)),
@@ -60,8 +51,7 @@ class MLP:
         for i in reversed(range(len(self.sizes) - 1)):
             act = acts[i]
             y, a_prev = self.outs[i + 1], self.outs[i]       # this layer's output and its input
-            # dL/d(this layer's output): given for the last layer; for earlier layers it is the next
-            # layer's delta sent back through that layer's weights (delta_next . W_next^T)
+            # Earlier layers receive the next delta through the transpose of its weights.
             d_out = dY if delta is None else delta @ self.params[2 * (i + 1)].T
             # through the activation: dL/d(pre-activation) = dL/d(output) * f'(pre-activation)
             delta = d_out * ACTIVATIONS[act][1](y)
@@ -116,7 +106,7 @@ class Adam:
             m += (1 - self.b1) * g                           # m = b1 m + (1 - b1) g: smoothed gradient
             v *= self.b2
             v += (1 - self.b2) * g * g                       # v = b2 v + (1 - b2) g^2: smoothed size of g
-            # m and v start at 0, so early on they are too small; dividing by (1 - b^t) corrects that
+            # Correct for the moments starting at zero.
             m_hat, v_hat = m / (1 - self.b1 ** self.t), v / (1 - self.b2 ** self.t)
             # step ~ lr in every weight whatever its gradient's scale: suits outputs with very different gradients
             p -= self.lr * m_hat / (np.sqrt(v_hat) + self.eps)

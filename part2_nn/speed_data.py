@@ -1,41 +1,8 @@
-"""The speed network's dataset: the GA's output turned into a supervised training set.
-[sin phase, cos phase, speed] -> 24 Webots motor angles.
+"""Build training samples from the measured GA gaits.
 
-    cd "Group 8 - Course Work"
-    python -m part2_nn.speed_data      # self-check
-
-The pipeline (the module's Moodle assessment page: "using evolutionary computing (GA) as the data generator and
-connectionist AI (NN) as the controller"):
-    1. Part 1's GA (ga-part1-python/run_part1.py --sweep) is run at several stride lengths, the same GA and
-       settings each time, so it gives one family of gaits where only the stride differs. Neighbouring
-       strides are similar gaits, which is what makes interpolating between them meaningful.
-    2. Each gait (data/ga_gaits/<run>.csv: 300 frames = one cycle x 24 angles; 4.8 s per cycle, from
-       cycle.json) is walked 4 cycles in Webots and its real speed measured (RUNS below).
-    3. Every frame k of every gait becomes one training sample: input (sin, cos of the frame's phase,
-       the gait's measured speed), target its 24 angles. With 8 gaits the final model trains on
-       7 x 300 = 2100 samples; the median-speed gait (stride_0.40) is the test set.
-
-Inputs
-    sin(phase), cos(phase): phase = 2 pi k / 300 for frame k. Two numbers instead of one so the
-        input is continuous around the cycle (frame 299 is next to frame 0, not 299 units away).
-    speed: the gait's measured speed in Webots (metres per cycle over 4 cycles, measure_speeds.py), not its
-        GA target: the network should learn what the gait actually does.
-        Normalised with the non-test speeds' mean and std so all inputs have a similar scale.
-Outputs
-    the 24 angles scaled per joint to [-1/1.1, 1/1.1] using the motor limits:
-        y = (angle - mid) / (1.1 * half)
-    A tanh output layer then can only produce angles inside the limits (+10%, clipped in
-    unscale()), i.e. valid joint angles by construction; the 10% margin keeps targets that sit
-    exactly on a limit from needing tanh = +-1 (infinite pre-activation).
-Splits
-    test: one whole speed (HELD_OUT, the median speed, chosen by choose_splits) never seen in training.
-        Frames of one gait are near-copies of each other, so a random frame split would leak and
-        hide whether the network can produce a new speed.
-    validation: by default a whole other speed (val_run), used for early stopping and for choosing
-        hyperparameters (leave-one-speed-out). A random 15% of the training frames was tried first:
-        configurations that fitted those best were the worst on a new speed (they overfit the
-        speeds they had seen), so random-frame validation chose the wrong models.
-    The speed normalisation uses all non-test speeds, so it is the same in every fold.
+Each frame pairs sine and cosine of phase and normalized speed with 24
+joint angles scaled using motor limits. The phase wraps smoothly at the
+cycle join. Holding out whole gaits tests predictions at unseen speeds.
 """
 import hashlib
 import json
@@ -49,32 +16,28 @@ from part2_nn.measure_speeds import GA_DIR, MIN_GAITS, ROOT, SPEEDS, check, gait
 
 
 def _load_speeds():
-    """Measured speed of each GA gait (m per cycle), written by measure_speeds.py: forward distance over 4
-    cycles in Webots / 4. The network gets the measured speed, what the gait really does in physics.
-    Checked against the gait files (names, angles and cycle.json), so a changed gait can't be trained with a
-    stale speed. -> (speeds by gait name, the dataset's fingerprint, which the trained model keeps)"""
-    remeasure = "run python -m part2_nn.measure_speeds"
+    """Load measured speeds and check that the gaits and cycle settings match."""
+    remeasure = "Run python -m part2_nn.measure_speeds."
     if not os.path.exists(SPEEDS):
-        raise SystemExit(f"{SPEEDS} missing: put the GA gaits in data/ga_gaits/ and {remeasure}")
+        raise SystemExit(f"Missing {SPEEDS}. {remeasure}")
     with open(SPEEDS) as fh:
         saved = json.load(fh)
     if "gait_ids" not in saved:
-        raise SystemExit(f"{SPEEDS} has no gait fingerprints (written by an older measure_speeds): {remeasure}")
+        raise SystemExit(f"{SPEEDS} lacks gait fingerprints. {remeasure}")
     runs = saved["speeds"]
     csvs = {f[:-4] for f in os.listdir(GA_DIR) if f.endswith(".csv")}
     missing = sorted(set(runs) - csvs)
     if missing:
-        raise SystemExit(f"speeds.json lists gaits with no .csv in data/ga_gaits/ ({', '.join(missing)}): "
-                         f"the gaits changed; {remeasure}")
+        raise SystemExit(f"Missing gait CSVs for {', '.join(missing)}. {remeasure}")
     changed = [r for r in runs if gait_id(check(os.path.join(GA_DIR, r + ".csv"))) != saved["gait_ids"].get(r)]
     if changed:
-        raise SystemExit(f"{', '.join(changed)} changed since their speeds were measured: {remeasure}")
+        raise SystemExit(f"Changed gait CSVs for {', '.join(changed)}. {remeasure}")
     if saved["cycle"] != read_cycle():
-        raise SystemExit(f"cycle.json changed since the speeds were measured: {remeasure}")
+        raise SystemExit(f"cycle.json changed. {remeasure}")
     unused = sorted(csvs - set(runs))
-    if unused:                                       # measure_speeds leaves out gaits that fell or failed
-        print(f"speed_data: not used (not in speeds.json): {', '.join(unused)}. If you added gaits, "
-              "run python -m part2_nn.measure_speeds", flush=True)
+    if unused:                                       # Failed walks have no measured speed label.
+        print(f"No speed labels for {', '.join(unused)}. Remeasure to include them.", flush=True)
+    # Sorting keys keeps the dataset ID stable when JSON fields are reordered.
     return runs, hashlib.sha256(json.dumps(saved, sort_keys=True).encode()).hexdigest()[:16]
 
 

@@ -1,16 +1,7 @@
-"""Compare the from-scratch numpy network with the same network in PyTorch (marking category 8).
+"""Compare NumPy and PyTorch gradients and training with matching settings.
 
-    cd "Group 8 - Course Work"
-    python -m part2_nn.compare_pytorch        # after train_speed; needs torch
-
-The PyTorch model is built to be identical: same layer sizes and activations, the SAME initial
-weights (copied from the numpy model), float64, the same optimiser and learning rate, and the same
-mini-batches in the same order (same shuffling seed). Torch's SGD momentum (v = m v + g; p -= lr v)
-is the same update as ours (v = m v - lr g; p += v) for a constant learning rate.
-1. Gradients: our hand-written backprop vs torch autograd on one batch (should agree to ~1e-12).
-2. Training: both trained for the final model's epoch count; loss curves, held-out test error,
-   and wall time compared.
-Outputs: outputs/nn_speed/pytorch_comparison.png and pytorch_comparison.txt.
+Both models start with the same weights and see the same batches. The
+comparison figure and summary are written to outputs/nn_speed/.
 """
 import json
 import os
@@ -36,7 +27,7 @@ def torch_copy(model):
         W, b = model.params[2 * i], model.params[2 * i + 1]
         lin = torch.nn.Linear(W.shape[0], W.shape[1]).double()
         with torch.no_grad():
-            lin.weight.copy_(torch.from_numpy(W.T.copy()))      # torch stores (out, in), we store (in, out)
+            lin.weight.copy_(torch.from_numpy(W.T.copy()))      # PyTorch stores weight outputs first.
             lin.bias.copy_(torch.from_numpy(b.copy()))
         layers += [lin, ACT[act]()]
     return torch.nn.Sequential(*layers)
@@ -91,7 +82,7 @@ def main():
     with open(os.path.join(OUT, "experiments.json")) as f:
         final = json.load(f)["final"]
     cfg, epochs = final["config"], final["epochs"]
-    torch.set_num_threads(1)                                    # numpy's own thread count is not set: timings are not a fair race
+    torch.set_num_threads(1)                                    # NumPy thread settings may differ.
     d = build(val_frac=0)                                       # the same data the final model trains on
 
     grad_diff = gradient_agreement(cfg, d)

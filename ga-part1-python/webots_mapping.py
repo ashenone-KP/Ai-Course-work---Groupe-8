@@ -8,8 +8,7 @@ import numpy as np
 from ga import FIRST_SETTINGS, FOLLOW_SETTINGS, LEG_ORDER, SEED, evolve_cycle
 
 
-# Webots starts the playback script from its controller folder. Write the motor
-# table and the timing metadata there so the script can load both by filename.
+# Save motor targets and timing beside the Webots playback controller.
 CONTROLLER = Path(__file__).resolve().parent / "Webots GA" / "controllers" / "ga_playback"
 # The left and right sides are mirror images. HIP_X lists the forward offsets
 # of the eight hip anchors in the same order as the chromosome.
@@ -38,9 +37,7 @@ def foot_positions(poses):
     y = y0 * np.cos(roll) - z0 * np.sin(roll)
     z = y0 * np.sin(roll) + z0 * np.cos(roll)
 
-    # The Webots hip rotates around a tilted axis from the supplied robot model.
-    # Normalise its Y and Z components before applying the rotation. The
-    # projection term preserves the component lying along the axis.
+    # Normalize the tilted hip axis taken from the supplied PROTO before rotating.
     axis_length = np.hypot(0.707108, 0.707105)
     axis_y = -SIDE * 0.707108 / axis_length
     axis_z = 0.707105 / axis_length
@@ -57,17 +54,14 @@ def foot_positions(poses):
 
 
 def export_webots_gait(phase, foot_displacements, folder=CONTROLLER):
-    # Returns the motor angles and their checks. folder=None skips writing the
-    # playback files (the sweep writes its gaits to results/stride_family).
+    # The stride sweep passes folder=None and writes its own CSVs.
     # Start with the supplied robot's standing angles, mirrored left and right.
     # Repeat the three motor position limits for each leg.
     neutral = np.column_stack((np.zeros(8), -1.07 * SIDE, 0.58 * SIDE)).ravel()
     lower = np.tile([-1.5708, -1.5708, -2.0], 8)
     upper = np.tile([1.5708, 1.5708, 1.0], 8)
     neutral_feet = foot_positions(np.array([neutral]))[0]
-    # The coursework model and Webots robot have different standing foot
-    # positions and joint axes. Transfer the motion of each foot around its
-    # standing position, then solve for the angles on the Webots robot.
+    # Add scaled foot motion to the Webots robot's neutral foot positions.
     targets = neutral_feet + METRES_PER_MODEL_UNIT * foot_displacements
 
     # Use the same GA operators. Smaller angle changes support the motor targets
@@ -78,8 +72,7 @@ def export_webots_gait(phase, foot_displacements, folder=CONTROLLER):
         targets, neutral, foot_positions, (lower, upper), follow, first, SEED + 1000
     )
 
-    # Check the tracking error in metres and peak requested speed in radians
-    # per second. Include the last-to-first jump because the controller loops.
+    # Include the last-to-first joint step when checking requested motor speed.
     feet = foot_positions(angles)
     tracking_error = np.linalg.norm(feet - targets, axis=2)
     max_step = max(np.abs(np.diff(angles, axis=0)).max(), np.abs(angles[-1] - angles[0]).max())

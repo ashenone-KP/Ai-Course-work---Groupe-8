@@ -1,23 +1,8 @@
-"""Benchmark the network-controlled gaits against the raw GA gaits, in Webots (run after train_speed).
+"""Compare GA and NN gaits at matching speeds in Webots.
 
-    cd "Group 8 - Course Work"
-    python -m part2_nn.benchmark
-
-The module's Moodle assessment page lists "benchmarking the NN-controlled gait against the raw GA-generated baseline".
-For every GA gait in data/ga_gaits/ the speed network is asked for a gait at that gait's measured speed;
-the two are compared on two measures:
-1. Foot position, a measure like the GA's: the GA scores its poses mainly by how closely the feet follow its
-   planned walking pattern, so the network is scored on how far its feet are from the GA's feet, frame by
-   frame (forward kinematics, body frame, mean and worst over the cycle, in cm). No physics needed.
-2. Physics: both are walked 4 cycles in Webots (self-collision on) and compared on distance, foot sliding,
-   body tilt, heading change, and whether all 8 legs step. measure_speeds already checked the GA's gaits
-   this way before training, so both parts are judged in the same physics.
-The test speed (never trained on) is marked and reported separately in the summary. A walk that fell is
-marked FELL and left out of the averages (its distance is only up to the fall).
-Then it asks the network for the speed halfway between each pair of neighbouring GA gaits, where the GA has
-no gait at all: this is what the network adds over the GA's fixed set of gaits.
-Writes outputs/nn_speed/benchmark.txt; the network gaits are in outputs/bench_nn_<speed>/ (their own names, so a
-gait made by hand with predict can't clash with them).
+The benchmark measures foot-position error and walking performance over
+four cycles. It also walks intermediate NN speeds and saves the results
+in outputs/nn_speed/benchmark.txt.
 """
 import os
 
@@ -41,14 +26,14 @@ def main():
     """Walk every GA gait and the network's gait at the same speed, then the in-between speeds; write benchmark.txt."""
     _, extra = nn.load(MODEL_PATH)
     held_out = str(extra["held_out"])
-    if str(extra.get("dataset")) != DATASET_ID:          # gaits, speeds or cycle.json changed since training
-        raise SystemExit("the model was trained on a different version of data/ga_gaits/ (gaits or measured speeds): "
-                         "run python -m part2_nn.train_speed first")
+    # Match the measurements and playback settings used to train this model.
+    if str(extra.get("dataset")) != DATASET_ID:
+        raise SystemExit("Model dataset mismatch. Run python -m part2_nn.train_speed.")
     order = sorted(RUNS, key=RUNS.get)
     pairs = [(run, RUNS[run], save_gait("ga_" + run, load_frames(run)),
               write_gait(RUNS[run], name=f"bench_nn_{RUNS[run]:.6f}")) for run in order]
     v = [RUNS[r] for r in order]
-    between = [(a + b) / 2 for a, b in zip(v, v[1:])]     # halfway between neighbours: never on a GA speed
+    between = [(a + b) / 2 for a, b in zip(v, v[1:])]     # Test between consecutive measured speeds.
     extra_runs = [(s, write_gait(s, name=f"bench_nn_{s:.6f}")) for s in between]
     walked = walk_all([f for _, _, ga, net in pairs for f in (ga, net)] + [f for _, f in extra_runs])
 

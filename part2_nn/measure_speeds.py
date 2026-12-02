@@ -1,26 +1,8 @@
-"""Step 1 of the data pipeline: check every GA gait and measure its real speed in Webots.
+"""Validate GA gait CSVs and measure forward distance per cycle in Webots.
 
-    cd "Group 8 - Course Work"
-    python -m part2_nn.measure_speeds          # -> data/ga_gaits/speeds.json + physics_check.txt
-    python -m part2_nn.measure_speeds --check  # self-check of the file check only (no Webots)
-
-Put the GA's gaits in data/ga_gaits/ as <name>.csv, one gait per file, in the format the GA writes:
-a header row with the 24 Webots motor names, then 300 rows (one cycle; its length and how a walk starts
-are in cycle.json) of 24 motor angles in radians, legs in the brief's order L1 L2 L3 L4 R4 R3 R2 R1,
-each (hip, thigh, knee).
-For the speed network the gaits should be one family at different speeds (the same GA run at several strides,
-ga-part1-python/run_part1.py --sweep), at least MIN_GAITS of them: the network interpolates between
-neighbouring speeds, which only means something if neighbouring gaits are similar.
-
-Each gait is checked (shape, motor names, angles inside the motor limits), then walked 4 cycles in
-Webots with self-collision on; its speed (forward distance / 4, metres per cycle) is what the network
-is given as input: what the gait really does in physics, not what the GA aimed for.
-This walk is also the GA's validation in physics. The GA scores its poses mainly on foot positions (how
-closely the feet follow its planned walking pattern, plus floor penetration and smoothness), never by walking, so this is where each gait is first checked for
-walking: distance, foot sliding, tilt, heading and legs stepping, the same measures the benchmark later
-uses for the network. The table is saved next to the gaits as physics_check.txt.
-Gaits that fell, failed to run or did not move forward are left out of speeds.json (a partial distance
-would pair a normal-looking gait with a wrong speed); they are listed so they can be fixed or removed.
+Each gait runs for four cycles. Valid forward walks are saved in speeds.json
+and the physics summary is written to physics_check.txt. Run this module
+with --check to test CSV validation without Webots.
 """
 import glob
 import hashlib
@@ -48,10 +30,10 @@ def check(path):
     frames = np.loadtxt(path, delimiter=",", skiprows=1, encoding="utf-8-sig")
     if frames.shape != (FRAMES, 24):
         raise ValueError(f"{path}: expected {FRAMES} rows x 24 angles, got {frames.shape}")
-    if not np.isfinite(frames).all():                    # NaN fails every comparison, so check it before the limits
+    if not np.isfinite(frames).all():                    # Check finiteness before testing bounds.
         raise ValueError(f"{path}: contains NaN or infinite angles")
     if (frames < MOTOR_LO - LIMIT_TOL).any() or (frames > MOTOR_HI + LIMIT_TOL).any():
-        raise ValueError(f"{path}: angles outside the motor limits (radians expected, not degrees?)")
+        raise ValueError(f"{path}: angles outside motor limits. Expected radians.")
     return frames
 
 
@@ -97,15 +79,14 @@ def main():
                      f"{8 - m.get('idle_legs', 0):11.0f}/8{flag}")
     print("\n".join(table))
     v = np.sort(list(speeds.values()))
-    if len(v) < 4:          # fewer than the speed network can train on at all: likely a Webots problem, so keep the old file
-        raise SystemExit(f"only {len(v)} gaits measured successfully: {SPEEDS} NOT written (the old one is kept). "
-                         "Check the 'walk failed' messages above, or the gaits that fell.")
+    if len(v) < 4:          # Keep the old measurements if too few gaits finish.
+        raise SystemExit(f"Only {len(v)} gaits measured successfully. {SPEEDS} was not updated. Check Webots output.")
     if len(v) < MIN_GAITS:
         print(f"warning: only {len(v)} usable gaits; the speed network needs at least {MIN_GAITS}")
     if (np.diff(v) < 0.01).any():
         print("warning: two gaits within 0.01 m/cycle of each other: the network gets near-identical inputs "
               "with different targets; keep one of them")
-    with open(SPEEDS, "w") as fh:      # each speed is tied to the gait's angles and how it was played
+    with open(SPEEDS, "w") as fh:      # Record which angles and settings produced these speeds.
         json.dump({"speeds": speeds, "gait_ids": {n: gait_id(frames[n]) for n in speeds}, "cycle": read_cycle()},
                   fh, indent=1)
     with open(os.path.join(GA_DIR, "physics_check.txt"), "w") as fh:
@@ -138,7 +119,7 @@ def _self_check():
         except ValueError:
             continue
         raise AssertionError(f"check() accepted {name}")
-    print("measure_speeds self-check passed: good and BOM files accepted; degrees, NaN, short file, wrong header rejected")
+    print("Gait CSV checks passed.")
 
 
 if __name__ == "__main__":

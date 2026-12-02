@@ -1,23 +1,15 @@
-"""Geometry of the Webots spider (SpiderOctopod.proto): motor limits, leg forward kinematics and a
-3D pose plot. Everything the measuring and the plots need from the robot lives here.
+"""Motor limits, forward kinematics and pose plotting for SpiderOctopod.proto.
 
-    cd "Group 8 - Course Work"
-    python -m part2_nn.kinematics      # self-check
-
-Each leg: hip anchor on the 1.3 x 0.4 x 0.3 m body box -> coxa 0.5 m (raised 45 deg, turned by a
-hip axis tilted 45 deg) -> thigh 0.6 m -> tibia 0.7 m (at 90 deg to the thigh when the knee is
-0). Thigh and knee both turn about the coxa's local x axis, so after the hip the leg is a
-planar chain. The self-check verifies it against a matrix version written straight from the proto.
-
-Angle vectors are the brief's 24 numbers, legs in the order L1, L2, L3, L4, R4, R3, R2, R1, each
-(hip, thigh, knee) in radians. Positions are in the body frame: x forward, y left, z up, metres.
+Each leg uses hip, thigh and knee angles in radians. The hip turns about
+a tilted axis. The thigh and knee turn about the coxa's local x axis.
+Positions are in metres, with x forward, y left and z up.
 """
 import numpy as np
 
-FRAMES = 300                                                   # frames in one gait cycle (the brief's ~300)
+FRAMES = 300
 LEGS = ["L1", "L2", "L3", "L4", "R4", "R3", "R2", "R1"]
 MOTOR_NAMES = [f"{leg}_{j}_joint" for leg in LEGS for j in ("hip", "thigh", "knee")]   # Webots motor names
-MOTOR_LO = np.tile([-1.5708, -1.5708, -2.0], 8)                # motor limits from SpiderOctopod.proto
+MOTOR_LO = np.tile([-1.5708, -1.5708, -2.0], 8)                # Repeat the PROTO limits for each leg.
 MOTOR_HI = np.tile([1.5708, 1.5708, 1.0], 8)
 
 HIP_X = np.array([0.4875, 0.1625, -0.1625, -0.4875])

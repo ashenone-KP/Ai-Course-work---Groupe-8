@@ -1,24 +1,7 @@
-"""Train the speed-conditioned gait network and run the hyperparameter experiments.
+"""Compare network settings on whole-gait validation folds and save the final fit.
 
-    cd "Group 8 - Course Work"
-    python -m part2_nn.train_speed            # every experiment (parallel) + the final model
-    python -m part2_nn.train_speed --quick    # 300 epochs per run, to check the pipeline
-
-Model selection is leave-one-speed-out. Each configuration is trained 3 times; each time one inner
-training speed (FOLDS) is hidden and used as the validation set, both for early stopping and to
-score the configuration (mean joint-angle RMSE in degrees on the hidden speed). The real test
-speed (HELD_OUT, the median speed) is never used for any choice; its error is only reported.
-FOLDS and HELD_OUT are chosen from whatever GA gaits are in data/ga_gaits/ (speed_data.choose_splits).
-Why: validating on random frames of the training gaits (first attempt) rewarded the models that
-memorised the training speeds best, and those were the worst on a new speed.
-
-Each experiment changes one setting of BASE. The final model is the smallest network (fewest weights) among
-the configurations within TIE (2%) of the lowest leave-one-speed-out error: with one seed and 3 folds,
-smaller differences are noise, and the simpler model is the safer choice (combining each experiment's best
-setting was tried first: 128x128 + lr 0.03 + batch 16 together diverged, best epoch ~3, though each helped alone).
-It is retrained on all non-test speeds for its folds' mean best epoch and saved to
-part2_nn/models/speed_model.npz with its input normalisation.
-Results in outputs/nn_speed/: experiments.json (all histories, for plots) and summary.txt.
+The smallest model within 2% of the best validation score is refit before
+scoring the held-out gait. Use --quick for a short pipeline check.
 """
 import os
 
@@ -115,15 +98,13 @@ def baseline():
 
 
 def main(argv=None):
-    """Every experiment x every fold in parallel, pick the smallest network within TIE of the lowest
-    leave-one-speed-out error, retrain it on all non-test speeds, report the test speed and the blend
-    baseline, save everything."""
+    """Run the experiments, refit the selected model and write the results."""
     p = argparse.ArgumentParser()
     p.add_argument("--quick", action="store_true", help="300 epochs per run")
     args = p.parse_args(argv)
     base = dict(BASE, **({"epochs": 300, "patience": 100} if args.quick else {}))
     out, model_path = OUT, MODEL_PATH
-    if args.quick:                               # a pipeline check must never replace the real model or results
+    if args.quick:                               # Write quick-run outputs separately.
         out, model_path = OUT + "_quick", MODEL_PATH.replace(".npz", "_quick.npz")
     os.makedirs(out, exist_ok=True)
 
@@ -149,9 +130,8 @@ def main(argv=None):
                          f"  best epoch ~{r['best_epoch']:5d}  {r['seconds']:6.1f} s")
     print("\n".join(lines), flush=True)
 
-    # final: the smallest network among the configurations tied (within TIE) with the lowest leave-one-speed-out
-    # error, retrained on every frame of every non-test speed for its folds' mean number of epochs
-    # (best_epoch counts from 0, hence +1)
+    # Pick the smallest model within tolerance, then fit it on all non-test gaits.
+    # Add one because the recorded best epoch uses a zero-based index.
     best = min(r["cv_rmse_deg"] for r in results)
     tied = [r for r in results if r["cv_rmse_deg"] <= best * (1 + TIE)]
     sel = min(tied, key=lambda r: (n_weights(r["config"]), r["cv_rmse_deg"]))
@@ -169,7 +149,7 @@ def main(argv=None):
     print(lines[-1], flush=True)
     os.makedirs(os.path.dirname(model_path), exist_ok=True)
     train_speeds = [RUNS[r] for r in data["train_runs"]]
-    # the model remembers what it was trained on, so predict/benchmark can tell when the gaits have changed
+    # Save the dataset ID so the benchmark can check the model against the active measurements.
     nn.save(model, model_path, speed_mean=data["speed_mean"], speed_std=data["speed_std"],
             train_runs=np.array(data["train_runs"]), held_out=HELD_OUT,
             speed_min=min(train_speeds), speed_max=max(train_speeds), dataset=DATASET_ID)

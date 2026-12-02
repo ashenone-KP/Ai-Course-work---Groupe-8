@@ -1,18 +1,6 @@
-"""Figures for the speed network. Run after train_speed:
+"""Draw evaluation figures and tables from the saved NN and training results.
 
-    cd "Group 8 - Course Work"
-    python -m part2_nn.nn_plots          # -> outputs/nn_speed/*.png
-
-    loss_curves.png        training loss of the final model + validation loss of its 3 folds
-    lr_sweep.png           leave-one-speed-out error vs learning rate, Adam and SGD + momentum, with the blend
-                           scored on the same validation speeds
-    experiments.png        error of every configuration: choosing score and held-out test speed, with the blend
-                           on each (validation speeds and test speed)
-    predicted_vs_target.png  joint angles over the cycle on the held-out speed: GA target, network,
-                           and the no-learning baseline (blend of the neighbouring gaits)
-    poses.png              3D poses at 4 points of the cycle: GA target vs network
-    joint_speeds.txt       peak joint speed (rad/s) of every GA gait and of the network's gait at the same speed
-    baseline.txt           network vs blend, speed by speed: the 3 validation speeds and the test speed
+Run python -m part2_nn.nn_plots to write them to outputs/nn_speed/.
 """
 import json
 import os
@@ -57,14 +45,13 @@ def blend_err(run, exclude=()):
 
 
 def fold_baseline():
-    """The blend scored the way the network's settings are chosen: on each validation speed, mixing only that
-    fold's training gaits (never the test gait) -> mean RMSE (deg) over the folds, comparable to the curves."""
+    """Mean blend RMSE using each validation fold's training gaits."""
+    # Keep the reserved test gait out of validation blends.
     return float(np.mean([blend_err(f, (HELD_OUT,)) for f in FOLDS]))
 
 
 def lr_sweep(res):
-    """Leave-one-speed-out error against learning rate, for Adam and SGD with momentum, with the blend baseline
-    scored on the same validation speeds."""
+    """Plot validation error versus learning rate and the fold-matched blend."""
     fig, ax = plt.subplots(figsize=(7, 4))
     for name, style in (("learning rate (Adam)", "o-"), ("learning rate (SGD + momentum 0.9)", "s--")):
         runs = res["experiments"][name]
@@ -130,8 +117,7 @@ def poses():
 
 
 def joint_speeds():
-    """Peak joint speed of each GA gait and of the network's gait for the same speed, played at the GA's
-    4.8 s per cycle (largest change between neighbouring frames, the loop seam included) -> joint_speeds.txt."""
+    """Write peak joint speeds for the GA and NN at matching walking speeds."""
     lines = ["peak joint speed (rad/s) at the GA's pace; the motors allow 2.0, our cap is 1.9",
              f"{'GA gait':14s} {'m/cycle':>8s} {'GA':>6s} {'network':>8s}"]
     for run in sorted(RUNS, key=RUNS.get):
@@ -144,8 +130,7 @@ def joint_speeds():
 
 
 def baseline_table(res):
-    """The final configuration against the blend on each validation speed (the network's fold model; the blend from
-    that fold's training gaits only) and on the test speed (final model; blend of the test gait's neighbours)."""
+    """Compare the selected NN with the blend on validation and held-out gaits."""
     lines = [f"{'speed':16s} {'network':>8s} {'blend':>8s}  (RMSE, deg)"]
     for f in res["final"]["loso"]["folds"]:
         lines.append(f"{f['val_run'] + ' (val)':16s} {f['val_rmse_deg']:8.3f} {blend_err(f['val_run'], (HELD_OUT,)):8.3f}")

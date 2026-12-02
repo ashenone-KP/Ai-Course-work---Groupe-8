@@ -1,19 +1,8 @@
-"""Walk one gait on the Webots spider and print what really happened (a Supervisor controller).
+"""Measure a gait in Webots and report the walk to the benchmark.
 
-    controllerArgs ["<folder with best_gait.csv>", "cycles=4", "period=4.8", "start=pose"]   (run headless by part2_nn/webots.py)
-
-The gait is a folder (absolute, or relative to the project folder) holding best_gait.csv: a header row of the
-24 motor names, then 300 rows of motor angles = one cycle, played in `period` seconds. The robot stands up, that state
-is saved, the gait's first pose is taken over 1.5 s, then `cycles` cycles are played, interpolating
-between frames every physics step. Every step the body position and orientation and the 24 measured joint
-angles are recorded; the feet are placed with the forward kinematics of the measured angles (exact for
-rigid links, and it sees a leg blocked by self-collision, which the commanded angles would not).
-
-Prints (one line each, parsed by part2_nn/webots.py):
-    measure <run>: forward  drift  turn  min_height  low_time  fell  lift  idle_legs  slide  pitch  nose_down
-    path <run>: walked  sideways  heading (deg)  curvature  radius  bow from straight
-    one line per leg: lift, time on the floor, slide, stepping
-then quits Webots (also when something fails, so a parallel run never waits for its timeout).
+The controller interpolates the requested joint angles at each physics step.
+It uses sensor readings to measure foot motion, body movement and tilt.
+The benchmark wrapper reads the `measure` and `path` output lines.
 """
 import math
 import os
@@ -29,7 +18,7 @@ from controller import Supervisor                                    # noqa: E40
 from part2_nn.kinematics import LEGS, MOTOR_NAMES, SIDE, forward_kinematics   # noqa: E402
 
 PERIOD_S = 2.0              # seconds per gait cycle (300 frames); controllerArgs "period=" overrides it
-SETTLE_S = 1.5              # time to move from the standing pose into the gait's first pose
+SETTLE_S = 1.5              # Wait after commanding the gait's first pose from standing.
 START_POSE = False          # controllerArgs "start=pose": begin in the gait's first pose (see Walker.walk)
 POSE_SETTLE_S = 0.8         # settling time after placing the robot in its first pose (as the GA's own playback)
 FOOT_CLEARANCE = 0.014      # body placed so the lowest foot is this far above the floor (as the GA's own playback)
