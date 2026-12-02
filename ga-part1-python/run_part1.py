@@ -27,7 +27,6 @@ PHASE = np.arange(300) / 300
 # Above 0.60 the robot didn't walk any faster in Webots, so we stopped there
 STRIDES = tuple(round(stride, 2) for stride in np.arange(0.24, 0.601, 0.04))
 
-# The lecturer's spider model (the same one as in plot_spider_pose.m and forward_leg_kinematics2.m).
 # The 8 legs are attached around an ellipse and BASE_YAW is the direction each leg points when its
 # coxa angle is 0, in the order of ga.LEG_ORDER. Angles are in radians and lengths in model units.
 BASE_YAW = np.deg2rad([45, 75, 105, 135, -135, -105, -75, -45])
@@ -42,7 +41,7 @@ UPPER = np.tile(np.deg2rad([32, -12, -22]), 8)
 
 
 def foot_positions(poses):
-    """Forward kinematics of the lecturer's model: angles (n, 24) to foot positions (n, 8, 3)."""
+    """Forward kinematics of the model: angles (n, 24) to foot positions (n, 8, 3)."""
     # split every pose into 8 legs of (coxa, femur, tibia). The femur pitch adds onto the coxa
     # pitch and the tibia pitch adds onto the femur pitch
     legs = poses.reshape(-1, 8, 3)
@@ -258,7 +257,7 @@ def main():
     # (scaled to metres) to the robot's own standing feet
     metrics.update(export_webots_gait(PHASE, feet - neutral_feet)[1])
 
-    # the angle table for the lecturer's model, with column names leg_joint
+    # the angle table for the model, with column names leg_joint
     joints = [f"{leg}_{joint}" for leg in LEG_ORDER for joint in ("coxa", "femur", "tibia")]
     write_csv("gait_angles_rad.csv", ["Phase"] + joints, np.column_stack((PHASE, angles)))
     write_csv("gait_metrics.csv", metrics.keys(), [metrics.values()])
