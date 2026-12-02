@@ -68,7 +68,7 @@ def next_population(population, fitness, best, limits, settings, rng):
     children = np.empty((parent_count, joint_count))
 
     # Tournament selection with 2 candidates: pick two at random and the fitter one becomes a
-    # parent. We decided tp keep the tournament small so weaker poses still win sometimes, which keeps
+    # parent. We decided to keep the tournament small so weaker poses still win sometimes, which keeps
     # more variety in the population instead of everything copying the best pose straight away.
     for child, (first, second) in enumerate(zip(first_choices, second_choices)):
         # second was drawn from count - 1 values, skipping `first` makes sure they are different
