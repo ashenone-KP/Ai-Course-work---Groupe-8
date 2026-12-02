@@ -1,6 +1,6 @@
 # M33174 spider coursework
 
-Group 8 uses a genetic algorithm (GA) to generate spider gaits and a NumPy neural network (NN) to predict gaits at different speeds.
+We used a genetic algorithm (GA) to generate spider gaits and a NumPy neural network (NN) to predict gaits at different speeds.
 
 ## Run the project
 

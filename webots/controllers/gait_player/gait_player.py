@@ -77,7 +77,8 @@ def main():
             print(f"{run}: cycle {cycle:3d}: {distance:.3f} m from the start, body height {z:.3f} m", flush=True)
             if quit_after and cycle >= quit_after:
                 robot.simulationQuit(0)
-        # the controller runs more often than the frames change, so blend between two frames
+        # a step lasts the world's time step (32 ms in spider.wbt), longer than a 16 ms frame, so it
+        # usually lands between two frames: blend them
         a, b = frames[k % n], frames[(k + 1) % n]
         command([u + w * (v - u) for u, v in zip(a, b)])
 

@@ -24,9 +24,10 @@ RESULTS = Path(__file__).resolve().parent / "results"
 # 300 frames per cycle: phase 0, 1/300, ..., 299/300 (phase 1 would be frame 0 again)
 PHASE = np.arange(300) / 300
 # stride lengths for the sweep, 0.24 to 0.60 in steps of 0.04. The reference gait uses 0.44.
-# Above 0.60 the robot didn't walk any faster in Webots, so we stopped there
+# Speed levelled off at the top in Webots (0.331 m/cycle at 0.56, 0.336 at 0.60), so we stopped at 0.60
 STRIDES = tuple(round(stride, 2) for stride in np.arange(0.24, 0.601, 0.04))
 
+# Same spider model as the MATLAB one we were given, rewritten in Python.
 # The 8 legs are attached around an ellipse and BASE_YAW is the direction each leg points when its
 # coxa angle is 0, in the order of ga.LEG_ORDER. Angles are in radians and lengths in model units.
 BASE_YAW = np.deg2rad([45, 75, 105, 135, -135, -105, -75, -45])
