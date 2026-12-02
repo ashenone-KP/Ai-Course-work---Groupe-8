@@ -1,6 +1,4 @@
 """Draws the figures and tables for Part 2 from the saved network and the training results.
-
-Run  python -m part2_nn.nn_plots   (writes everything to outputs/nn_speed/)
 """
 import json
 import os
