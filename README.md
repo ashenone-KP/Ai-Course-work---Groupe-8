@@ -4,7 +4,7 @@ Group 8 uses a genetic algorithm (GA) to generate spider gaits and a NumPy neura
 
 ## Run the project
 
-Run these commands from the extracted `Group 8 - Course Work` folder or the GitHub checkout root. Use Python 3 and Webots R2025a for playback and physics tests. Set `WEBOTS_EXE` if Webots is installed elsewhere. Install PyTorch separately for the final comparison command.
+Run these commands from the `Group 8 - Course Work` folder, with Python 3 and Webots R2025a. The Webots commands look for Webots in `%LOCALAPPDATA%\Programs\Webots`; if yours is somewhere else, set `WEBOTS_EXE` first, for example `$env:WEBOTS_EXE = "C:\Program Files\Webots\msys64\mingw64\bin\webots.exe"`. `compare_pytorch` needs PyTorch installed separately.
 
 ```bash
 python -m pip install -r ga-part1-python/requirements.txt
@@ -17,8 +17,8 @@ python -m part2_nn.speed_data                 # Dataset self-check
 python -m part2_nn.nn                         # Network and gradient self-checks
 # python -m part2_nn.train_speed              # Optional, about 20 min. Replaces the saved model and experiments.json.
 python -m part2_nn.nn_plots                   # Redraw the NN plots and tables
-python -m part2_nn.predict 0.30               # Export a 0.30 m/cycle preview
-python -m part2_nn.benchmark                  # Compare GA and NN gaits in Webots
+python -m part2_nn.predict 0.30               # Network gait for 0.30 m/cycle (saved in outputs/nn_speed_0.300/)
+python -m part2_nn.benchmark                  # Needs Webots (a few minutes). Walks the GA and NN gaits and writes benchmark.txt
 python -m part2_nn.compare_pytorch             # Compare NumPy and PyTorch
 ```
 
@@ -57,10 +57,16 @@ Run the commands below from the project root.
 | `outputs/nn_speed/poses.png` | `python -m part2_nn.nn_plots` | GA and NN poses at four phases |
 | `outputs/nn_speed/pytorch_comparison.png` | `python -m part2_nn.compare_pytorch` | NumPy and PyTorch training curves |
 
-- `baseline.txt` shows the NN's lower mean validation RMSE (0.271° vs 0.289°). The blend has lower RMSE on the held-out gait (0.183° vs 0.226°).
+- `baseline.txt`: averaged over the 3 validation gaits the network beats the blend (0.271° vs 0.289°), but only because of stride 0.48. The blend is better on 0.28, 0.36 and the test gait (0.183° vs 0.226°). See "What could be better".
 - `benchmark.txt` shows the NN covered 98% of the GA's forward distance on average across eight gaits, seven used in training. It covered 95% on the held-out gait. At seven intermediate speeds, measured speed was within about 5% of the requested speed. Foot sliding was lower for the NN on all eight matched gaits.
 - `joint_speeds.txt` reports peak commanded joint speed of 0.31-0.39 rad/s for the NN and 1.28-1.59 rad/s for the GA.
 
+## What could be better
+
+The network isn't better than the simple blend everywhere. On the validation gaits it wins on stride 0.48 (0.414° vs 0.494°) but loses on 0.28 (0.194° vs 0.175°) and 0.36 (0.204° vs 0.198°), and the blend is also better on the test gait (0.183° vs 0.226°). We think this is because the GA gaits change very smoothly from one speed to the next, so mixing the two nearest gaits is already very close, while the network has to fit all seven gaits with one small set of weights. All of these errors are under half a degree, and in Webots the network's gaits still walked 95-103% of the GA's distance with less foot sliding. In between the GA speeds the robot walked 0-5% slower than the speed we asked for, and outside the training speeds (0.151-0.336 m/cycle) the network is only guessing.
+
+To improve it we would make more GA gaits so there are more speeds to learn from, train with several random seeds instead of one (which would also make the 2% tie rule more reliable), and use the benchmark results to correct the small speed error.
+
 ## Reproducing results
 
-The GA uses fixed seeds. The requirements file records NumPy 2.5.4 and Matplotlib 3.11.2, and the speed labels and benchmark were reproduced with Webots R2025a. Use the saved model in `part2_nn/models/speed_model.npz` to check the shipped predictions. Retraining can differ slightly across machines because maths libraries can add floating-point values in a different order. Compare training times only under matching hardware and thread settings.
+The GA uses fixed seeds, so it makes the same gaits every time (we used NumPy 2.5.4, Matplotlib 3.11.2 and Webots R2025a). The saved model in `part2_nn/models/speed_model.npz` gives exactly the included predictions. If you retrain, the numbers can come out very slightly different on another computer.
