@@ -68,7 +68,7 @@ def next_population(population, fitness, best, limits, settings, rng):
     children = np.empty((parent_count, joint_count))
 
     # Tournament selection with 2 candidates: pick two at random and the fitter one becomes a
-    # parent. We kept the tournament small so weaker poses still win sometimes, which keeps
+    # parent. We decided tp keep the tournament small so weaker poses still win sometimes, which keeps
     # more variety in the population instead of everything copying the best pose straight away.
     for child, (first, second) in enumerate(zip(first_choices, second_choices)):
         # second was drawn from count - 1 values, skipping `first` makes sure they are different
@@ -143,7 +143,7 @@ def search_pose(target, previous_pose, foot_positions, limits, floor, settings, 
 def refine_cycle_join(angles, targets, foot_positions, limits, floor, settings, seed):
     """Smooth the join between the last frame and the first one, because the walk loops."""
     # Frame 299 goes straight back to frame 0 when the gait repeats, but frame 0 was solved
-    # before frame 299 existed. So we run a few small extra searches on these two frames,
+    # before frame 299 existed. So we ran a few small extra searches on these two frames,
     # using the average of their two neighbours and a higher continuity weight. It is done
     # twice because changing one end changes the neighbour of the other end.
     local = dict(settings, generations=110, start_spread=0.005,
