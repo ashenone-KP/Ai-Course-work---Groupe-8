@@ -1,6 +1,4 @@
 """Our own neural network in numpy: a fully connected network trained with backpropagation.
-
-Run  python -m part2_nn.nn  to check the gradients and that training works.
 """
 import numpy as np
 
