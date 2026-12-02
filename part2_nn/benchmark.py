@@ -3,9 +3,6 @@
 For every GA gait we make the network's gait for the same speed and walk both for
 4 cycles. Then we also walk the network at the speeds halfway between the GA gaits,
 where there is no GA gait at all, to see if it walks at the speed we asked for.
-
-Run  python -m part2_nn.benchmark   (needs Webots, takes a few minutes)
-Writes outputs/nn_speed/benchmark.txt.
 """
 import os
 
